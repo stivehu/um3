@@ -16,3 +16,5 @@ entry_save_result = {
     'category9_id': None, 'distance_id': '5', 'firstname': 'Elek', 'lastname': 'Teszt', 'rfid': 'ABG3652AE',
     'settlement': 'Békéscsaba', 'startnum': '100'}
 
+entries_notpickedup = '{  "startnum": "100",  "distance": "10 km",  "firstname": "Teszt",  "lastname": "Elek",  "gender": "Nő", "gender_id": "2", "agegroup": "7-15 Év",  "pickedUp": "False",  "pickedupstate": "Nem vette fel"}'
+entries_unknownpickedup = '{  "startnum": "100",  "distance": "10 km",  "firstname": "Teszt",  "lastname": "Elek",  "gender": "Nő", "gender_id": "2", "agegroup": "7-15 Év",  "pickedUp": "Unknown",  "pickedupstate": "?"}'
