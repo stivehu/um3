@@ -14,6 +14,7 @@ def test_settings_model():
     assert settings.get_server_ip() == '192.168.0.115'
     assert settings.get_chipcontroll_interval() == 1000
     assert settings.get_chipcontroll_wait_after_read() == 1500
+    assert settings.get_show_result_max_display_time() == 30000
     assert settings.get_auto_maximize_opening_window() == False
     assert settings.get_auto_resize_window() == False
 
@@ -42,6 +43,9 @@ def test_settings_model_setters():
     settings.set_chipcontroll_wait_after_read(3000)
     assert settings.get_chipcontroll_wait_after_read() == 3000
 
+    settings.set_show_result_max_display_time(45000)
+    assert settings.get_show_result_max_display_time() == 45000
+
     settings.set_auto_maximize_opening_window(False)
     assert settings.get_auto_maximize_opening_window() == False
 
@@ -64,6 +68,7 @@ def test_save_config():
         .set_server_ip("192.168.5.10") \
         .set_chipcontroll_interval(2500) \
         .set_chipcontroll_wait_after_read(3500) \
+        .set_show_result_max_display_time(20000) \
         .set_auto_maximize_opening_window(False) \
         .set_auto_resize_window(False) \
         .set_comm_port('COM9')
@@ -72,6 +77,7 @@ def test_save_config():
     assert savedsettings.get_server_ip() == "192.168.5.10"
     assert savedsettings.get_chipcontroll_interval() == 2500
     assert savedsettings.get_chipcontroll_wait_after_read() == 3500
+    assert savedsettings.get_show_result_max_display_time() == 20000
     assert savedsettings.get_auto_maximize_opening_window() == False
     assert savedsettings.get_auto_resize_window() == False
     assert savedsettings.get_comm_port() == 'COM9'

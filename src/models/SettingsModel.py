@@ -10,6 +10,7 @@ class SettingsModel(object):
             "ServerIp": "192.168.0.115",
             "ChipcontrollInterval": 1000,
             "ChipcontrollWaitAfterRead": 1500,
+            "ShowResultMaxDisplayTime": 30000,
             "AutoMaximizeOpeningWindow": False,
             "AutoResizeWindow": False,
             "CommPort": self.get_default_com_port(),
@@ -50,6 +51,13 @@ class SettingsModel(object):
 
     def set_chipcontroll_wait_after_read(self, value):
         self.__config['DEFAULT']['ChipcontrollWaitAfterRead'] = str(value)
+        return self
+
+    def get_show_result_max_display_time(self):
+        return int(self.__config['DEFAULT']['ShowResultMaxDisplayTime'])
+
+    def set_show_result_max_display_time(self, value):
+        self.__config['DEFAULT']['ShowResultMaxDisplayTime'] = str(value)
         return self
 
     def get_auto_maximize_opening_window(self):

@@ -33,6 +33,7 @@ class SettingsWindow(QDialog, ResizeFontMixin):
         self.__settings.set_server_ip(self.ui.serverIpLineEdit.text())
         self.__settings.set_chipcontroll_interval(self.ui.chipcontrollIntervalLineEdit.text())
         self.__settings.set_chipcontroll_wait_after_read(self.ui.chipcontrollWaitAfterReadlineEdit.text())
+        self.__settings.set_show_result_max_display_time(self.ui.showResultMaxDisplayTimeLineEdit.text())
         self.__settings.set_auto_maximize_opening_window(self.ui.autoMaximizeOpeningWindowCheckBox.isChecked())
         self.__settings.set_auto_resize_window(self.ui.autoResizeWindowCheckBox.isChecked())
         self.__settings.set_comm_port(self.ui.commPortComboBox.itemText(self.ui.commPortComboBox.currentIndex()))
@@ -42,6 +43,7 @@ class SettingsWindow(QDialog, ResizeFontMixin):
         self.ui.serverIpLineEdit.setText(self.__settings.get_server_ip())
         self.ui.chipcontrollIntervalLineEdit.setText(str(self.__settings.get_chipcontroll_interval()))
         self.ui.chipcontrollWaitAfterReadlineEdit.setText(str(self.__settings.get_chipcontroll_wait_after_read()))
+        self.ui.showResultMaxDisplayTimeLineEdit.setText(str(self.__settings.get_show_result_max_display_time()))
         self.ui.autoMaximizeOpeningWindowCheckBox.setChecked(self.__settings.get_auto_maximize_opening_window())
         self.ui.autoResizeWindowCheckBox.setChecked(self.__settings.get_auto_resize_window())
         self.ui.entrySiteUrllLineEdit.setText(self.__settings.get_entry_site_url())
@@ -61,6 +63,8 @@ class SettingsWindow(QDialog, ResizeFontMixin):
         self.ui.chipcontrollWaitAfterReadlineEdit.setFont(font)
         self.ui.chipcontrollIntervalLabel.setFont(font)
         self.ui.chipcontrollWaitAfterReadlLabel.setFont(font)
+        self.ui.showResultMaxDisplayTimeLineEdit.setFont(font)
+        self.ui.showResultMaxDisplayTimeLabel.setFont(font)
         self.ui.autoMaximizeOpeningWindowLabel.setFont(font)
         self.ui.autoResizeWindowLabel.setFont(font)
         # self.ui.commPortComboBox.setFont(font)
@@ -76,6 +80,8 @@ class SettingsWindow(QDialog, ResizeFontMixin):
             self.ui.chipcontrollWaitAfterReadlineEdit.resizeEvent = self.resizeText
             self.ui.chipcontrollIntervalLabel.resizeEvent = self.resizeText
             self.ui.chipcontrollWaitAfterReadlLabel.resizeEvent = self.resizeText
+            self.ui.showResultMaxDisplayTimeLineEdit.resizeEvent = self.resizeText
+            self.ui.showResultMaxDisplayTimeLabel.resizeEvent = self.resizeText
             self.ui.autoMaximizeOpeningWindowLabel.resizeEvent = self.resizeText
             self.ui.autoResizeWindowLabel.resizeEvent = self.resizeText
             self.ui.savePushButton.resizeEvent = self.resizeText

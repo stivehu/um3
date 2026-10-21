@@ -32,18 +32,95 @@ def test_shows_scoreboard_on_rfid_read(qtbot, mocker):
     widget.showResultWindow.close()
 
 
-def test_restores_result_list_after_read(qtbot, mocker):
-    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', return_value="ABCDEFGIJKLMOPQ")
+RESULT_URL = 'http://192.168.0.115/entry/result'
+SCOREBOARD_URL = 'http://192.168.0.115/entry/scoreboard?rfid=ABCDEFGIJKLMOPQ'
+RFID = "ABCDEFGIJKLMOPQ"
+
+
+@pytest.fixture
+def show_result_window(qtbot, mocker):
+    clock = mocker.patch('src.controller.ShowResultWindow.monotonic', return_value=0.0)
     widget = ApplicationWindow()
-
     qtbot.mouseClick(widget.ui.showResultPushButton, QtCore.Qt.MouseButton.LeftButton)
-    widget.showResultWindow.scanrfid()
-    qtbot.waitUntil(lambda: widget.showResultWindow.ui.webView.url().toString() ==
-                             'http://192.168.0.115/entry/scoreboard?rfid=ABCDEFGIJKLMOPQ', timeout=2000)
-    widget.showResultWindow.restore_timer()
+    window = widget.showResultWindow
+    window.timer.stop()
+    yield window, clock
+    window.close()
 
-    assert widget.showResultWindow.ui.webView.url().toString() == 'http://192.168.0.115/entry/result'
-    widget.showResultWindow.close()
+
+def test_keeps_scoreboard_while_chip_present(show_result_window):
+    window, clock = show_result_window
+
+    window.handleRfid(RFID)
+    clock.return_value = 10.0
+    window.handleRfid(RFID)
+
+    assert window.ui.webView.url().toString() == SCOREBOARD_URL
+
+
+def test_restores_result_list_after_chip_removed(show_result_window):
+    window, clock = show_result_window
+
+    window.handleRfid(RFID)
+    clock.return_value = 2.0
+    window.handleRfid(None)
+
+    assert window.ui.webView.url().toString() == RESULT_URL
+
+
+def test_keeps_scoreboard_within_min_display_time_after_chip_removed(show_result_window):
+    window, clock = show_result_window
+
+    window.handleRfid(RFID)
+    clock.return_value = 1.0
+    window.handleRfid(None)
+
+    assert window.ui.webView.url().toString() == SCOREBOARD_URL
+
+
+def test_restores_result_list_after_max_display_time(show_result_window):
+    window, clock = show_result_window
+
+    window.handleRfid(RFID)
+    clock.return_value = 30.0
+    window.handleRfid(RFID)
+
+    assert window.ui.webView.url().toString() == RESULT_URL
+
+
+def test_chip_blocked_for_shown_duration_after_max_display_time(show_result_window):
+    window, clock = show_result_window
+
+    window.handleRfid(RFID)
+    clock.return_value = 30.0
+    window.handleRfid(RFID)
+    clock.return_value = 59.0
+    window.handleRfid(RFID)
+
+    assert window.ui.webView.url().toString() == RESULT_URL
+
+
+def test_chip_shown_again_after_block_expires(show_result_window):
+    window, clock = show_result_window
+
+    window.handleRfid(RFID)
+    clock.return_value = 30.0
+    window.handleRfid(RFID)
+    clock.return_value = 60.0
+    window.handleRfid(RFID)
+
+    assert window.ui.webView.url().toString() == SCOREBOARD_URL
+
+
+def test_other_chip_shown_while_first_is_blocked(show_result_window):
+    window, clock = show_result_window
+
+    window.handleRfid(RFID)
+    clock.return_value = 30.0
+    window.handleRfid(RFID)
+    window.handleRfid("OTHERCHIP")
+
+    assert window.ui.webView.url().toString() == 'http://192.168.0.115/entry/scoreboard?rfid=OTHERCHIP'
 
 
 def test_no_scoreboard_without_chip(qtbot, mocker):

@@ -95,10 +95,14 @@ visszaadja a szülő ablakot.
   - alapból a `/entry/result` (összes futó) oldalt tölti be
   - `scanrfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
-    dolgozza fel a GUI szálon, olvasott chipnél a `/entry/scoreboard?rfid=...`
-    (a beolvasó saját eredménye) oldalra vált, majd
-    `get_chipcontroll_wait_after_read()` ms múlva visszaáll a listára
-    (`ChipControllWindow`-hoz hasonló minta, lásd Buktatók 8. és 10.)
+    dolgozza fel a GUI szálon, majd `handleRfid(rfid)` dönt: olvasott chipnél
+    a `/entry/scoreboard?rfid=...` (a beolvasó saját eredménye) oldalra vált,
+    és addig mutatja, amíg a chip a leolvasón van (a timer közben fut tovább)
+  - a chip levétele után legalább `get_chipcontroll_wait_after_read()` ms-ig
+    még mutatja, utána visszaáll a listára
+  - ha a chip `get_show_result_max_display_time()` ms-nál tovább ott marad,
+    visszaáll a listára, és az adott chipet ugyanannyi ideig nem mutatja újra
+    (`__blocked_rfid`/`__blocked_until`); más chip közben megjeleníthető
 - `SettingsWindow` — `um.conf` szerkesztő UI
   - `collectSettings(self)` / `initValues(self)` — UI ↔ `SettingsModel` szinkron
 - `ShowInTheBoxesWindow` — "dobozban" lévő rajtszámok listája/számlálója
@@ -187,8 +191,8 @@ Saját beágyazott git repóval rendelkezik, lásd Buktatók.
 7. `AgegroupModel`/`DistanceModel`/`GenderModel` a konstruktorban azonnal
    szinkron hálózati hívást indít — ha a szerver nem elérhető, `self.error`-ba
    kerül az üzenet és az `__init__` egyébként nem dob kivételt.
-8. `ChipControllWindow.fillFields` (és ugyanígy `PreentryWindow.scanrfid` /
-   `ShowResultWindow.scanrfid`) a timert leállítja olvasás után és csak
+8. `ChipControllWindow.fillFields` (és ugyanígy `PreentryWindow.scanrfid`)
+   a timert leállítja olvasás után és csak
    `get_chipcontroll_wait_after_read()` ms múlva indítja újra
    (`restore_timer`) — ez szándékos "debounce", ne távolítsd el gondolkodás
    nélkül.
