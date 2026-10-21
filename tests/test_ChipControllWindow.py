@@ -130,3 +130,74 @@ def test_close_event_while_read_in_flight_does_not_crash(qtbot, mocker):
 
     widget.chipControllWindow.scanrfid()
     widget.chipControllWindow.close()
+
+
+NOT_PICKEDUP_STYLESHEET = 'background-color: rgb(239, 41, 41);'
+RESIZE_FONT_DIVISOR = 40
+RESIZE_FONT_DEFAULT_SIZE = 14
+
+
+def test_resize_text_scales_font_with_window(qtbot, mocker):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_auto_resize_window', return_value=True)
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_auto_maximize_opening_window', return_value=False)
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.chipControllPushButton, QtCore.Qt.MouseButton.LeftButton)
+    chip = widget.chipControllWindow
+
+    chip.resize(1600, 1200)
+
+    def expected_font_size():
+        return max(chip.rect().width() // RESIZE_FONT_DIVISOR, RESIZE_FONT_DEFAULT_SIZE)
+
+    qtbot.waitUntil(lambda: chip.ui.startnumLineEdit.font().pointSize() == expected_font_size(), timeout=2000)
+    assert chip.ui.closePushButton.font().pointSize() == expected_font_size()
+
+
+def test_scanrfid_marks_not_pickedup_entry_red(qtbot, mocker):
+    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', return_value="ABCDEF")
+    mocker.patch('src.controller.ChipControllWindow.EntrypickupModel.get_entry_from_rfid',
+                 return_value=entries_notpickedup)
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.chipControllPushButton, QtCore.Qt.MouseButton.LeftButton)
+    chip = widget.chipControllWindow
+
+    chip.scanrfid()
+    qtbot.waitUntil(lambda: chip.ui.pickedupLineEdit.text() == "Nem vette fel", timeout=2000)
+
+    assert chip.ui.distanceLineEdit.parent().styleSheet() == NOT_PICKEDUP_STYLESHEET
+
+
+def test_scanrfid_restarts_timer_after_wait(qtbot, mocker):
+    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', return_value="ABCDEF")
+    mocker.patch('src.controller.ChipControllWindow.EntrypickupModel.get_entry_from_rfid',
+                 return_value=entries_pickedup)
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_chipcontroll_wait_after_read', return_value=100)
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.chipControllPushButton, QtCore.Qt.MouseButton.LeftButton)
+    chip = widget.chipControllWindow
+
+    chip.scanrfid()
+    qtbot.waitUntil(lambda: chip.ui.startnumLineEdit.text() == "100", timeout=2000)
+    assert not chip.timer.isActive()
+
+    qtbot.waitUntil(lambda: chip.timer.isActive(), timeout=2000)
+
+
+def test_read_finishing_after_close_does_not_fill_fields(qtbot, mocker):
+    def slow_get_tid(self):
+        time.sleep(0.2)
+        return "ABCDEF"
+
+    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', slow_get_tid)
+    mocker.patch('src.controller.ChipControllWindow.EntrypickupModel.get_entry_from_rfid',
+                 return_value=entries_pickedup)
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.chipControllPushButton, QtCore.Qt.MouseButton.LeftButton)
+    chip = widget.chipControllWindow
+    chip.timer.stop()
+
+    chip.scanrfid()
+    chip.close()
+    qtbot.wait(500)
+
+    all_field_is_empty(widget)
