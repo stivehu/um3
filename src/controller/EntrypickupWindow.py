@@ -36,7 +36,9 @@ class EntrypickupWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
     def actionEntryPickupPushButton(self):
         if self.__rfid is not None:
             self.__entrypickupModel.updateEntryPickedUp(self.__rfid)
+            update_error = self.__entrypickupModel.error
             entry = MyJson.loads(self.__entrypickupModel.get_entry_from_rfid(self.__rfid))
+            self.printUpdateErrorMessage(update_error)
         else:
             self.cleanFields()
             return
@@ -49,11 +51,18 @@ class EntrypickupWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         if (isinstance(error, str)):
             self.ui.statusBar.setText(error)
 
+    def printUpdateErrorMessage(self, update_error):
+        if update_error:
+            self.printErrorMessage(update_error)
+        else:
+            self.printErrorMessage(self.__entrypickupModel.error)
+
     def actionEntryPickdownPushButton(self):
         if self.__rfid is not None:
             self.__entrypickupModel.updateEntryPickedDown(self.__rfid)
+            update_error = self.__entrypickupModel.error
             entry = MyJson.loads(self.__entrypickupModel.get_entry_from_rfid(self.__rfid))
-            self.printErrorMessage(self.__entrypickupModel.error)
+            self.printUpdateErrorMessage(update_error)
         else:
             self.cleanFields()
             return

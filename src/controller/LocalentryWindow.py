@@ -155,6 +155,7 @@ class LocalentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
 
     def actionSavePushButton(self):
         self.entry = EntryModel()
+        self.ui.statusBarLabel.clear()
         if self.__check_dependies():
             send_data = self.get_entry_field()
             self.newentry = self.entry.create_new_entry(send_data)
@@ -197,6 +198,7 @@ class LocalentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.ui.rfidLineEdit.setText(self.__rfid)
 
     def cleanFields(self):
+        self.ui.statusBarLabel.clear()
         self.ui.birthdayDateEdit.setDate(QDate(1800, 1, 1))
         for widget in self.__widget_dict['lineEdits'].values():
             widget.setStyleSheet(None)

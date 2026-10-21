@@ -393,3 +393,53 @@ def test_print_error_message_ignores_non_string(window):
     window.printErrorMessage(None)
 
     assert window.ui.statusBar.text() == READ_ERROR
+
+
+def fake_model_call(result, error):
+    def call(self, rfid):
+        self.error = error
+        return result
+
+    return call
+
+
+def open_window_with_read_rfid(qtbot, mocker):
+    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', return_value="ABCDEF")
+    mocker.patch.object(EntrypickupModel, 'get_entry_from_rfid', autospec=True,
+                        side_effect=fake_model_call(entries_pickedup, ''))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.entryPickupPushButton, QtCore.Qt.MouseButton.LeftButton)
+    qtbot.mouseClick(widget.entrypickupWindow.ui.readRfidPushButton, QtCore.Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: widget.entrypickupWindow.ui.startnumLineEdit.text() != '', timeout=2000)
+    return widget
+
+
+def test_entry_pickup_shows_update_error(qtbot, mocker):
+    widget = open_window_with_read_rfid(qtbot, mocker)
+    mocker.patch.object(EntrypickupModel, 'updateEntryPickedUp', autospec=True,
+                        side_effect=fake_model_call(None, 'kiadási hiba'))
+
+    widget.entrypickupWindow.actionEntryPickupPushButton()
+
+    assert widget.entrypickupWindow.ui.statusBar.text() == 'kiadási hiba'
+
+
+def test_entry_pickdown_shows_update_error(qtbot, mocker):
+    widget = open_window_with_read_rfid(qtbot, mocker)
+    mocker.patch.object(EntrypickupModel, 'updateEntryPickedDown', autospec=True,
+                        side_effect=fake_model_call(None, 'visszavételi hiba'))
+
+    widget.entrypickupWindow.actionEntryPickdownPushButton()
+
+    assert widget.entrypickupWindow.ui.statusBar.text() == 'visszavételi hiba'
+
+
+def test_entry_pickup_success_clears_previous_error(qtbot, mocker):
+    widget = open_window_with_read_rfid(qtbot, mocker)
+    widget.entrypickupWindow.ui.statusBar.setText('régi hiba')
+    mocker.patch.object(EntrypickupModel, 'updateEntryPickedUp', autospec=True,
+                        side_effect=fake_model_call({}, ''))
+
+    widget.entrypickupWindow.actionEntryPickupPushButton()
+
+    assert widget.entrypickupWindow.ui.statusBar.text() == ''

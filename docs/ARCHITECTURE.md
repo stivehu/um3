@@ -62,7 +62,9 @@ visszaadja a szülő ablakot.
     flag, `closeEvent` megvárja a workert, lásd Buktatók 10.)
 - `EntrypickupWindow` — chip kiadás/visszavétel rajtszám/RFID alapján
   - `actionEntryPickupPushButton` / `actionEntryPickdownPushButton` — RFID
-    alapján ki-/bejelölés `EntrypickupModel`-en
+    alapján ki-/bejelölés `EntrypickupModel`-en; a státuszsorba a
+    ki-/bejelölés hibája kerül (`printUpdateErrorMessage`), ha nincs, akkor a
+    nevező újraolvasásáé, sikernél üres
   - `actionReadRfidPushButton(self)` — nem blokkoló: `_readTidAsync`-kal
     háttérszálon indítja az RFID olvasást és azonnal visszatér; az
     eredményt `__onRfidRead` dolgozza fel a GUI szálon (`__reading_rfid`

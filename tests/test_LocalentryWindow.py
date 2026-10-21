@@ -133,3 +133,37 @@ def test_clean_fields(qtbot):
     qtbot.mouseClick(widget.ui.localEntrypushButton, QtCore.Qt.MouseButton.LeftButton)
     widget.localentry.cleanFields()
     all_field_is_empty(widget)
+
+
+def fill_valid_entry(widget):
+    widget.localentry.ui.startnumLineEdit.setText("100")
+    widget.localentry.ui.distanceComboBox.setCurrentIndex(2)
+    widget.localentry.ui.birthdayDateEdit.setDateTime(QtCore.QDateTime(QtCore.QDate(1978, 2, 8), QtCore.QTime(0, 0, 0)))
+    widget.localentry.ui.lastnameLineEdit.setText('Teszt')
+    widget.localentry.ui.firstnameLineEdit.setText('Elek')
+    widget.localentry.ui.genderComboBox.setCurrentIndex(2)
+    widget.localentry.ui.settlementLineEdit.setText("Békéscsaba")
+    widget.localentry.ui.rfidLineEdit.setText('ABG3652AE')
+
+
+def test_save_clears_previous_error_from_status(qtbot, mocker):
+    widget = ApplicationWindow()
+    mocker.patch('src.models.RemoteApiModel.RemoteApiModel.sendAjaxRequest', return_value=distances)
+    qtbot.mouseClick(widget.ui.localEntrypushButton, QtCore.Qt.MouseButton.LeftButton)
+    fill_valid_entry(widget)
+    mocker.patch('src.models.EnrtyModel.EntryModel.create_new_entry', return_value=None)
+    mocker.patch('src.models.EnrtyModel.EntryModel.get_error_messages', return_value=['Szerver hiba'])
+    qtbot.mouseClick(widget.localentry.ui.savePushButton, QtCore.Qt.MouseButton.LeftButton)
+    assert widget.localentry.ui.statusBarLabel.text() == 'Szerver hiba'
+    widget.localentry.ui.lastnameLineEdit.setText('')
+    qtbot.mouseClick(widget.localentry.ui.savePushButton, QtCore.Qt.MouseButton.LeftButton)
+    assert widget.localentry.ui.statusBarLabel.text() == ''
+
+
+def test_new_push_button_clears_error_from_status(qtbot, mocker):
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.localEntrypushButton, QtCore.Qt.MouseButton.LeftButton)
+    widget.localentry.ui.statusBarLabel.setText('Szerver hiba')
+    mocker.patch('PyQt6.QtWidgets.QMessageBox.exec', return_value=QMessageBox.StandardButton.Ok)
+    qtbot.mouseClick(widget.localentry.ui.newPushButton, QtCore.Qt.MouseButton.LeftButton)
+    assert widget.localentry.ui.statusBarLabel.text() == ''

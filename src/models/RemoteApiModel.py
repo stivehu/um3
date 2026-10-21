@@ -93,6 +93,7 @@ class RemoteApiModel(object):
 
     def sendAjaxRequest(self, link, mode='get', params=None):
         response = None
+        self.error = ''
         try:
             if mode == "put":
                 response = self.__session.put(link, params=params, timeout=1, allow_redirects=False)

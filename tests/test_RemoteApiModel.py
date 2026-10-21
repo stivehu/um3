@@ -80,3 +80,19 @@ def test_sendAjaxRequest_returns_none_on_io_error(mocker):
 
     assert result is None
     assert remoteApiModel.error == "IO error"
+
+
+def test_sendAjaxRequest_clears_previous_error_on_success(mocker):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_server_ip', return_value="192.168.0.115")
+    remoteApiModel = RemoteApiModel()
+    mocker.patch.object(remoteApiModel._RemoteApiModel__session, 'get', side_effect=IOError())
+    remoteApiModel.sendAjaxRequest('http://192.168.0.115/api/entry/view-from-rfid?rfid=ABCDEF', 'get')
+    assert remoteApiModel.error == "IO error"
+    fake_response = mocker.Mock()
+    fake_response.status_code = 200
+    fake_response.json.return_value = {}
+    mocker.patch.object(remoteApiModel._RemoteApiModel__session, 'get', return_value=fake_response)
+
+    remoteApiModel.sendAjaxRequest('http://192.168.0.115/api/entry/view-from-rfid?rfid=ABCDEF', 'get')
+
+    assert remoteApiModel.error == ''

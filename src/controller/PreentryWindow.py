@@ -123,6 +123,7 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             self.ui.historylistWidget.insertItem(0, QCoreApplication.translate("Form", "%s Can't  save %s to %s") % (
             datetime.now().strftime("%H:%M:%S"), rfid, startnum))
             return False
+        self.ui.statusBar.setText(None)
         self.ui.historylistWidget.insertItem(0, QCoreApplication.translate("Form", "%s Saved %s to %s") % (
             datetime.now().strftime("%H:%M:%S"), rfid, startnum))
         return True

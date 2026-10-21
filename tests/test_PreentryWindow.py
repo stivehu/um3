@@ -354,6 +354,22 @@ def test_save_button_failure_shows_error(qtbot, mocker):
     assert "Can't  save ABCDEF to 100" in widget.preentry.ui.historylistWidget.item(0).text()
 
 
+def test_save_button_success_clears_previous_error(qtbot, mocker):
+    mocker.patch.object(EntryModel, 'update_rfid_from_startnum', autospec=True,
+                        side_effect=fake_update_rfid(500, "szerver hiba"))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    widget.preentry.ui.startnumlineEdit.setText("100")
+    widget.preentry.ui.rfidlineEdit.setText("ABCDEF")
+    assert widget.preentry.actionSavepushButton() is False
+    mocker.patch.object(EntryModel, 'update_rfid_from_startnum', autospec=True,
+                        side_effect=fake_update_rfid(200))
+
+    assert widget.preentry.actionSavepushButton() is True
+
+    assert widget.preentry.ui.statusBar.text() == ""
+
+
 def test_insert_save_next_saves_and_jumps_to_next(qtbot, mocker):
     update_rfid = mocker.patch.object(EntryModel, 'update_rfid_from_startnum', autospec=True,
                                       side_effect=fake_update_rfid(200))
