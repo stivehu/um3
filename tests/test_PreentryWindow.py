@@ -150,10 +150,7 @@ def test_scanrfid_does_not_block_ui_thread(qtbot, mocker):
 
 
 def test_scanrfid_ignores_overlapping_calls_while_reading(qtbot, mocker):
-    call_count = {'n': 0}
-
     def slow_get_tid(self):
-        call_count['n'] += 1
         time.sleep(0.3)
         return "ABCDEF"
 
@@ -161,16 +158,16 @@ def test_scanrfid_ignores_overlapping_calls_while_reading(qtbot, mocker):
     widget = ApplicationWindow()
     qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
     # a saját poll-timerét leállítjuk, hogy csak a két explicit scanrfid()
-    # hívás olvasson -- korábbi (le nem zárt) tesztek háttérben futó ablakai
-    # egyébként is triggerelhetnek egy-egy plusz olvasást ugyanerre a
-    # globálisan patch-elt get_tid-re, ami itt nem a vizsgált eset.
+    # hívás olvasson; az olvasásokat ennek az ablaknak a _readTidAsync-jén
+    # számoljuk.
     widget.preentry.timer.stop()
+    read_tid_async = mocker.spy(widget.preentry, '_readTidAsync')
 
     widget.preentry.scanrfid()
     widget.preentry.scanrfid()
     qtbot.waitUntil(lambda: widget.preentry.ui.rfidHeaderlineEdit.text() == "ABCDEF", timeout=2000)
 
-    assert call_count['n'] == 1
+    assert read_tid_async.call_count == 1
 
 
 def test_close_event_while_read_in_flight_does_not_crash(qtbot, mocker):
