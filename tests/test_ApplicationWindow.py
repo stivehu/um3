@@ -77,3 +77,25 @@ def test_resize_text(qtbot):
     widget.resize(640, 480)
     widget.resize(320, 240)
     widget.resize(160, 80)
+
+
+SMALL_LAPTOP_MAX_WINDOW_WIDTH = 1024
+SMALL_LAPTOP_MAX_WINDOW_HEIGHT = 480
+MAX_BUTTON_FONT_SIZE_ON_SMALL_LAPTOP = 26
+
+
+def test_minimum_size_fits_small_laptop_screen(qtbot):
+    widget = ApplicationWindow()
+
+    minimum = widget.minimumSizeHint()
+    assert minimum.width() <= SMALL_LAPTOP_MAX_WINDOW_WIDTH
+    assert minimum.height() <= SMALL_LAPTOP_MAX_WINDOW_HEIGHT
+
+
+def test_resize_text_keeps_font_reasonable_on_wide_window(qtbot):
+    widget = ApplicationWindow()
+
+    widget.resize(SMALL_LAPTOP_MAX_WINDOW_WIDTH, SMALL_LAPTOP_MAX_WINDOW_HEIGHT)
+    widget.resizeText(None)
+
+    assert widget.ui.localEntrypushButton.font().pointSize() <= MAX_BUTTON_FONT_SIZE_ON_SMALL_LAPTOP

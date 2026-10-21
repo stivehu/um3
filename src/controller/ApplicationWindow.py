@@ -16,6 +16,8 @@ from src.views.mainwindow.mainwindow import Ui_UserMangerUi
 
 
 class ApplicationWindow(QtWidgets.QMainWindow, RfidReaderMixin, ResizeFontMixin):
+    FONT_RESIZE_DIVISOR = 40
+
     def __init__(self):
         super(ApplicationWindow, self).__init__()
 
@@ -73,7 +75,7 @@ class ApplicationWindow(QtWidgets.QMainWindow, RfidReaderMixin, ResizeFontMixin)
             self.ui.exitPushButton.resizeEvent = self.resizeText
 
     def resizeText(self, event):
-        font = self._resizeFont(divisor=14)
+        font = self._resizeFont(divisor=self.FONT_RESIZE_DIVISOR)
         self.ui.localEntrypushButton.setFont(font)
         self.ui.entryPickupPushButton.setFont(font)
         self.ui.chipControllPushButton.setFont(font)
