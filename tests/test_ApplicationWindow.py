@@ -24,6 +24,7 @@ def test_action_show_result_push_button(qtbot):
 
 def test_application_window(qtbot,mocker):
     mocker.patch('src.controller.ApplicationWindow.Chafonrfid.get_tid', return_value="ABCDEFGIJKLMOPQ")
+    mocker.patch('src.controller.ApplicationWindow.pyperclip.copy')
     widget = ApplicationWindow()
 
     qtbot.mouseClick(widget.ui.rfidPushButton, QtCore.Qt.MouseButton.LeftButton)
@@ -45,6 +46,7 @@ def test_scanrfid_does_not_block_ui_thread(qtbot, mocker):
         return "ABCDEF"
 
     mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', slow_get_tid)
+    mocker.patch('src.controller.ApplicationWindow.pyperclip.copy')
     widget = ApplicationWindow()
 
     qtbot.mouseClick(widget.ui.rfidPushButton, QtCore.Qt.MouseButton.LeftButton)
@@ -62,6 +64,7 @@ def test_action_rfid_push_button_ignores_overlapping_calls_while_reading(qtbot, 
         return "ABCDEF"
 
     mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', slow_get_tid)
+    mocker.patch('src.controller.ApplicationWindow.pyperclip.copy')
     widget = ApplicationWindow()
 
     qtbot.mouseClick(widget.ui.rfidPushButton, QtCore.Qt.MouseButton.LeftButton)
