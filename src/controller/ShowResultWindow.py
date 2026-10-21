@@ -1,6 +1,6 @@
 from time import monotonic
 
-from PyQt6.QtCore import QTimer, QUrl
+from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtWidgets import QDialog
 
 from src.controller.WindowMixin import RfidReaderMixin, ResizeFontMixin
@@ -34,6 +34,13 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
 
     def connectSignalsSlots(self):
         self.ui.closePushButton.clicked.connect(self.close)
+        self.ui.fullScreenPushButton.toggled.connect(self.setFullScreen)
+
+    def setFullScreen(self, enabled):
+        if enabled:
+            self.setWindowState(self.windowState() | Qt.WindowState.WindowFullScreen)
+        else:
+            self.setWindowState(self.windowState() & ~Qt.WindowState.WindowFullScreen)
 
     def initTimer(self):
         self.timer = QTimer()
@@ -48,11 +55,13 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         font = self._resizeFont()
         self.ui.statusBar.setFont(font)
         self.ui.closePushButton.setFont(font)
+        self.ui.fullScreenPushButton.setFont(font)
 
     def initResize(self):
         if self.__settings.get_auto_resize_window():
             self.ui.statusBar.resizeEvent = self.resizeText
             self.ui.closePushButton.resizeEvent = self.resizeText
+            self.ui.fullScreenPushButton.resizeEvent = self.resizeText
 
     def scanrfid(self):
         if self.__reading_rfid:

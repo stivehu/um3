@@ -324,6 +324,11 @@
         <translation>Eredmény kijelző</translation>
     </message>
     <message>
+        <location filename="../views/showresult/showresult.ui" line="87"/>
+        <source>Full screen</source>
+        <translation>Teljes képernyő</translation>
+    </message>
+    <message>
         <location filename="../controller/LocalentryWindow.py" line="161"/>
         <source>New entry added</source>
         <translation>Nevező hozzáadva</translation>

@@ -40,6 +40,20 @@ class Ui_Form(object):
         self.statusBar.setText("")
         self.statusBar.setObjectName("statusBar")
         self.verticalLayout.addWidget(self.statusBar)
+        self.buttonsHorizontalLayout = QtWidgets.QHBoxLayout()
+        self.buttonsHorizontalLayout.setObjectName("buttonsHorizontalLayout")
+        self.fullScreenPushButton = QtWidgets.QPushButton(parent=Form)
+        sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.fullScreenPushButton.sizePolicy().hasHeightForWidth())
+        self.fullScreenPushButton.setSizePolicy(sizePolicy)
+        font = QtGui.QFont()
+        font.setPointSize(24)
+        self.fullScreenPushButton.setFont(font)
+        self.fullScreenPushButton.setCheckable(True)
+        self.fullScreenPushButton.setObjectName("fullScreenPushButton")
+        self.buttonsHorizontalLayout.addWidget(self.fullScreenPushButton)
         self.closePushButton = QtWidgets.QPushButton(parent=Form)
         sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
         sizePolicy.setHorizontalStretch(0)
@@ -50,7 +64,8 @@ class Ui_Form(object):
         font.setPointSize(24)
         self.closePushButton.setFont(font)
         self.closePushButton.setObjectName("closePushButton")
-        self.verticalLayout.addWidget(self.closePushButton)
+        self.buttonsHorizontalLayout.addWidget(self.closePushButton)
+        self.verticalLayout.addLayout(self.buttonsHorizontalLayout)
 
         self.retranslateUi(Form)
         QtCore.QMetaObject.connectSlotsByName(Form)
@@ -58,5 +73,6 @@ class Ui_Form(object):
     def retranslateUi(self, Form):
         _translate = QtCore.QCoreApplication.translate
         Form.setWindowTitle(_translate("Form", "show results"))
+        self.fullScreenPushButton.setText(_translate("Form", "Full screen"))
         self.closePushButton.setText(_translate("Form", "Close"))
 from PyQt6 import QtWebEngineWidgets

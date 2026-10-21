@@ -93,6 +93,8 @@ visszaadja a szülő ablakot.
 - `ShowResultWindow` — "Eredmény kijelző": beágyazott `QWebEngineView`-ban
   mutatja a timing szerver publikus eredményoldalait, kioszk-képernyőként
   - alapból a `/entry/result` (összes futó) oldalt tölti be
+  - `setFullScreen(self, enabled)` — a checkable "Teljes képernyő" gomb
+    (`fullScreenPushButton`) be/ki kapcsolja a `WindowFullScreen` állapotot
   - `scanrfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
     dolgozza fel a GUI szálon, majd `handleRfid(rfid)` dönt: olvasott chipnél

@@ -188,3 +188,26 @@ def test_close_event(qtbot):
     widget.showResultWindow.close()
 
     assert widget.isHidden() == False
+
+
+def test_full_screen_button_enters_full_screen(qtbot):
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.showResultPushButton, QtCore.Qt.MouseButton.LeftButton)
+    window = widget.showResultWindow
+
+    qtbot.mouseClick(window.ui.fullScreenPushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    assert window.windowState() & QtCore.Qt.WindowState.WindowFullScreen
+    window.close()
+
+
+def test_full_screen_button_exits_full_screen_on_second_click(qtbot):
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.showResultPushButton, QtCore.Qt.MouseButton.LeftButton)
+    window = widget.showResultWindow
+
+    qtbot.mouseClick(window.ui.fullScreenPushButton, QtCore.Qt.MouseButton.LeftButton)
+    qtbot.mouseClick(window.ui.fullScreenPushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    assert not window.windowState() & QtCore.Qt.WindowState.WindowFullScreen
+    window.close()
