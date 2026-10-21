@@ -52,10 +52,6 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.initTimer()
         self.ui.statusBar.setStyleSheet("font-weight: bold; color: red")
 
-    def printErrorMessage(self, error):
-        if (isinstance(error, str)):
-            self.ui.statusBarLabel.setText(error)
-
     def maximizeWindow(self):
         if self.__settings.get_auto_maximize_opening_window() == True:
             self.showMaximized()
