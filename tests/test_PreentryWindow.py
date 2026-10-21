@@ -1,6 +1,9 @@
+import importlib
+import logging
 import time
 
 from PyQt6 import QtCore
+from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QMessageBox
 
 import src.models.EnrtyModel
@@ -181,3 +184,259 @@ def test_close_event_while_read_in_flight_does_not_crash(qtbot, mocker):
 
     widget.preentry.scanrfid()
     widget.preentry.close()
+
+
+PAYED_ENTRY = {'response': {'firstname': 'Teszt', 'lastname': 'Elek', 'rfid': 'ABCDEF', 'distance': '10 km',
+                            'startnum': '100', 'payed': True}}
+NOT_PAYED_ENTRY = {'response': {**PAYED_ENTRY['response'], 'payed': False}}
+RED = QColor(255, 0, 0)
+
+
+def fake_read_entry(status_code, result):
+    def read_entry_from_startnum(self, startnum):
+        self.status_code = status_code
+        return result
+
+    return read_entry_from_startnum
+
+
+def fake_update_rfid(status_code, error=None):
+    def update_rfid_from_startnum(self, startnum, rfid):
+        self.status_code = status_code
+        self.error = error
+        return None
+
+    return update_rfid_from_startnum
+
+
+def history_texts(preentry):
+    return [preentry.ui.historylistWidget.item(i).text() for i in range(preentry.ui.historylistWidget.count())]
+
+
+def login_button_color(preentry):
+    return preentry.ui.loginpushButton.palette().brush(QPalette.ColorGroup.Active, QPalette.ColorRole.Button).color()
+
+
+def test_window_is_maximized_when_auto_maximize_enabled(qtbot, mocker):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_auto_maximize_opening_window', return_value=True)
+    show_maximized = mocker.patch.object(PreentryWindow, 'showMaximized')
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    show_maximized.assert_called_once()
+
+
+def test_prev_button_does_nothing_when_header_not_digit(qtbot, mocker):
+    read_entry = mocker.patch.object(EntryModel, 'read_entry_from_startnum')
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    widget.preentry.ui.startnumHeaderlineEdit.setText("abc")
+
+    qtbot.mouseClick(widget.preentry.ui.prevpushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    assert widget.preentry.ui.startnumHeaderlineEdit.text() == "abc"
+    read_entry.assert_not_called()
+
+
+def test_login_stores_password_when_checkbox_checked(qtbot, mocker):
+    mocker.patch('src.models.EnrtyModel.EntryModel.loginSite', return_value=True)
+    save_config = mocker.patch('src.models.SettingsModel.SettingsModel.save_config')
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    save_config.reset_mock()
+    widget.preentry.ui.usernamelineEdit.setText("user")
+    widget.preentry.ui.passwordlineEdit.setText("pass")
+    widget.preentry.ui.storePasswordcheckBox.setChecked(True)
+
+    qtbot.mouseClick(widget.preentry.ui.loginpushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    save_config.assert_called_once()
+    assert any("Save password to user" in text for text in history_texts(widget.preentry))
+
+
+def test_login_does_not_store_password_when_checkbox_unchecked(qtbot, mocker):
+    mocker.patch('src.models.EnrtyModel.EntryModel.loginSite', return_value=True)
+    save_config = mocker.patch('src.models.SettingsModel.SettingsModel.save_config')
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    save_config.reset_mock()
+    widget.preentry.ui.storePasswordcheckBox.setChecked(False)
+
+    qtbot.mouseClick(widget.preentry.ui.loginpushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    save_config.assert_not_called()
+
+
+def test_read_startnum_redirect_marks_login_button_red(qtbot, mocker):
+    mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
+                        side_effect=fake_read_entry(302, None))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    widget.preentry.readStartnum("100")
+
+    assert login_button_color(widget.preentry) == RED
+
+
+def test_read_startnum_not_found_clears_fields(qtbot, mocker):
+    mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
+                        side_effect=fake_read_entry(404, None))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    ui = widget.preentry.ui
+    for line_edit in (ui.firstnamelineEdit, ui.lastnamelineEdit, ui.rfidlineEdit, ui.distancelineEdit,
+                      ui.startnumlineEdit):
+        line_edit.setText("régi")
+
+    widget.preentry.readStartnum("999")
+
+    for line_edit in (ui.firstnamelineEdit, ui.lastnamelineEdit, ui.rfidlineEdit, ui.distancelineEdit,
+                      ui.startnumlineEdit):
+        assert line_edit.text() == ""
+    assert ui.statusBar.text() == "Not exists startnum"
+
+
+def test_read_startnum_found_fills_fields(qtbot, mocker):
+    mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
+                        side_effect=fake_read_entry(200, PAYED_ENTRY))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    ui = widget.preentry.ui
+    ui.statusBar.setText("régi hiba")
+
+    widget.preentry.readStartnum("100")
+
+    assert ui.firstnamelineEdit.text() == "Teszt"
+    assert ui.lastnamelineEdit.text() == "Elek"
+    assert ui.rfidlineEdit.text() == "ABCDEF"
+    assert ui.distancelineEdit.text() == "10 km"
+    assert ui.startnumlineEdit.text() == "100"
+    assert ui.statusBar.text() == ""
+    assert any("Read 100" in text for text in history_texts(widget.preentry))
+
+
+def test_read_startnum_not_payed_shows_warning(qtbot, mocker):
+    mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
+                        side_effect=fake_read_entry(200, NOT_PAYED_ENTRY))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    widget.preentry.readStartnum("100")
+
+    assert widget.preentry.ui.statusBar.text() == "Not payed"
+
+
+def test_save_button_success_adds_history(qtbot, mocker):
+    update_rfid = mocker.patch.object(EntryModel, 'update_rfid_from_startnum', autospec=True,
+                                      side_effect=fake_update_rfid(200))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    widget.preentry.ui.startnumlineEdit.setText("100")
+    widget.preentry.ui.rfidlineEdit.setText("ABCDEF")
+
+    assert widget.preentry.actionSavepushButton() is True
+
+    update_rfid.assert_called_once_with(mocker.ANY, "100", "ABCDEF")
+    assert "Saved ABCDEF to 100" in widget.preentry.ui.historylistWidget.item(0).text()
+
+
+def test_save_button_failure_shows_error(qtbot, mocker):
+    mocker.patch.object(EntryModel, 'update_rfid_from_startnum', autospec=True,
+                        side_effect=fake_update_rfid(500, "szerver hiba"))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    widget.preentry.ui.startnumlineEdit.setText("100")
+    widget.preentry.ui.rfidlineEdit.setText("ABCDEF")
+
+    assert widget.preentry.actionSavepushButton() is False
+
+    assert widget.preentry.ui.statusBar.text() == "szerver hiba"
+    assert "Can't  save ABCDEF to 100" in widget.preentry.ui.historylistWidget.item(0).text()
+
+
+def test_insert_save_next_saves_and_jumps_to_next(qtbot, mocker):
+    update_rfid = mocker.patch.object(EntryModel, 'update_rfid_from_startnum', autospec=True,
+                                      side_effect=fake_update_rfid(200))
+    mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
+                        side_effect=fake_read_entry(404, None))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    ui = widget.preentry.ui
+    ui.startnumHeaderlineEdit.setText("100")
+    ui.startnumlineEdit.setText("100")
+    ui.rfidHeaderlineEdit.setText("ABCDEF")
+
+    qtbot.mouseClick(ui.insertSaveNextpushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    update_rfid.assert_called_once_with(mocker.ANY, "100", "ABCDEF")
+    assert ui.rfidHeaderlineEdit.text() == ""
+    assert ui.startnumHeaderlineEdit.text() == "101"
+
+
+def test_insert_save_next_does_not_jump_when_save_fails(qtbot, mocker):
+    mocker.patch.object(EntryModel, 'update_rfid_from_startnum', autospec=True,
+                        side_effect=fake_update_rfid(500, "szerver hiba"))
+    read_entry = mocker.patch.object(EntryModel, 'read_entry_from_startnum')
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    ui = widget.preentry.ui
+    ui.startnumHeaderlineEdit.setText("100")
+    ui.startnumlineEdit.setText("100")
+    ui.rfidHeaderlineEdit.setText("ABCDEF")
+
+    qtbot.mouseClick(ui.insertSaveNextpushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    assert ui.startnumHeaderlineEdit.text() == "100"
+    assert ui.statusBar.text() == "szerver hiba"
+    read_entry.assert_not_called()
+
+
+def test_insert_save_next_skips_save_when_no_rfid_read(qtbot, mocker):
+    update_rfid = mocker.patch.object(EntryModel, 'update_rfid_from_startnum')
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    ui = widget.preentry.ui
+    ui.startnumHeaderlineEdit.setText("100")
+    ui.rfidHeaderlineEdit.setText("")
+
+    qtbot.mouseClick(ui.insertSaveNextpushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    update_rfid.assert_not_called()
+    assert ui.startnumHeaderlineEdit.text() == "100"
+
+
+def test_rfid_result_after_close_is_ignored(qtbot, mocker):
+    def slow_failing_get_tid(self):
+        time.sleep(0.2)
+        raise Exception('port error')
+
+    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', slow_failing_get_tid)
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    widget.preentry.timer.stop()
+
+    widget.preentry.scanrfid()
+    widget.preentry.close()
+    qtbot.wait(300)
+
+    assert widget.preentry.ui.statusBar.text() != 'port error'
+
+
+def test_debug_log_enabled_by_env_writes_file(qtbot, monkeypatch, tmp_path):
+    import src.controller.PreentryWindow as preentry_module
+    original_class = preentry_module.PreentryWindow
+    monkeypatch.setenv('UM3_DEBUG_RFID', '1')
+    monkeypatch.chdir(tmp_path)
+    try:
+        importlib.reload(preentry_module)
+        preentry_module._debug_logger.debug("teszt sor")
+
+        assert "teszt sor" in (tmp_path / 'preentry_debug.log').read_text()
+    finally:
+        debug_logger = logging.getLogger('preentry_debug')
+        for handler in list(debug_logger.handlers):
+            debug_logger.removeHandler(handler)
+            handler.close()
+        debug_logger.setLevel(logging.NOTSET)
+        debug_logger.propagate = True
+        preentry_module.PreentryWindow = original_class
