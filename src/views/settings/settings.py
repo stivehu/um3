@@ -180,7 +180,7 @@ class Ui_Form(object):
         self.horizontalLayoutButtons.addWidget(self.savePushButton)
         self.closePushButton = QtWidgets.QPushButton(parent=Form)
         font = QtGui.QFont()
-        font.setPointSize(18)
+        font.setPointSize(10)
         self.closePushButton.setFont(font)
         self.closePushButton.setObjectName("closePushButton")
         self.horizontalLayoutButtons.addWidget(self.closePushButton)

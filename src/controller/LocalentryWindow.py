@@ -31,7 +31,7 @@ class LocalentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
 
 
     def __init_widget_dict(self):
-        self.__widget_dict = {'labels': {}, 'comboBoxes': {}, 'lineEdits': {}, 'pushButtons': {}, 'dateEdits': {}}
+        self.__widget_dict = {'labels': {}, 'comboBoxes': {}, 'lineEdits': {}, 'dateEdits': {}}
         self.__widget_dict['labels']["startnum"] = self.ui.startNumLabel
         self.__widget_dict['labels']["distance"] = self.ui.distanceLabel
         self.__widget_dict['labels']["birthday"] = self.ui.birthdayLabel
@@ -51,11 +51,6 @@ class LocalentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.__widget_dict['lineEdits']["firstname"] = self.ui.firstnameLineEdit
         self.__widget_dict['lineEdits']["rfid"] = self.ui.rfidLineEdit
         self.__widget_dict['lineEdits']["settlement"] = self.ui.settlementLineEdit
-
-        self.__widget_dict['pushButtons']["rfid"] = self.ui.readRfidPushButton
-        self.__widget_dict['pushButtons']["new"] = self.ui.newPushButton
-        self.__widget_dict['pushButtons']["save"] = self.ui.savePushButton
-        self.__widget_dict['pushButtons']["close"] = self.ui.closePushButton
 
         self.__widget_dict['dateEdits']["birthday"] = self.ui.birthdayDateEdit
 
@@ -216,6 +211,9 @@ class LocalentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         for widgetTypes in self.__widget_dict.values():
             for widget in widgetTypes.values():
                 widget.setFont(font)
+        button_font = self._resizeCloseButtonFont()
+        for button in (self.ui.readRfidPushButton, self.ui.newPushButton, self.ui.savePushButton, self.ui.closePushButton):
+            button.setFont(button_font)
 
     def closeEvent(self, event):
         self.__closing = True

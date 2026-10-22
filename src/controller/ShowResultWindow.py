@@ -54,7 +54,7 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
     def resizeText(self, event):
         font = self._resizeFont()
         self.ui.statusBar.setFont(font)
-        self.ui.closePushButton.setFont(font)
+        self.ui.closePushButton.setFont(self._resizeCloseButtonFont())
         self.ui.fullScreenPushButton.setFont(font)
 
     def initResize(self):

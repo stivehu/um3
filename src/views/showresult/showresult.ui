@@ -94,14 +94,14 @@
      <item>
       <widget class="QPushButton" name="closePushButton">
        <property name="sizePolicy">
-        <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+        <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
          <horstretch>0</horstretch>
          <verstretch>0</verstretch>
         </sizepolicy>
        </property>
        <property name="font">
         <font>
-         <pointsize>24</pointsize>
+         <pointsize>10</pointsize>
         </font>
        </property>
        <property name="text">

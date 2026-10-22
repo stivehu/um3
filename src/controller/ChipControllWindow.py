@@ -54,7 +54,7 @@ class ChipControllWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.ui.distanceLineEdit.setFont(font)
         self.ui.agegroupLabel.setFont(font)
         self.ui.statusBar.setFont(font)
-        self.ui.closePushButton.setFont(font)
+        self.ui.closePushButton.setFont(self._resizeCloseButtonFont())
 
     def initResize(self):
         if self.__settings.get_auto_resize_window():

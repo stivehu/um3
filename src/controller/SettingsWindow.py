@@ -70,7 +70,7 @@ class SettingsWindow(QDialog, ResizeFontMixin):
         # self.ui.commPortComboBox.setFont(font)
         # self.ui.commPortLabel.setFont(font)
         self.ui.savePushButton.setFont(font)
-        self.ui.closePushButton.setFont(font)
+        self.ui.closePushButton.setFont(self._resizeCloseButtonFont())
 
     def initResize(self):
         if self.__settings.get_auto_resize_window():

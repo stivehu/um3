@@ -14,6 +14,9 @@ from src.chafonrfid.Chafonrfid import Chafonrfid
 # closeEvent-je (ha egyáltalán) hívódott meg.
 _active_workers = []
 
+CLOSE_BUTTON_FONT_DIVISOR = 80
+CLOSE_BUTTON_FONT_DEFAULT_SIZE = 10
+
 
 def _wait_for_active_workers():
     for worker in list(_active_workers):
@@ -85,3 +88,6 @@ class ResizeFontMixin:
         if width > default_size:
             return QFont('', width)
         return QFont('', default_size)
+
+    def _resizeCloseButtonFont(self):
+        return self._resizeFont(CLOSE_BUTTON_FONT_DIVISOR, CLOSE_BUTTON_FONT_DEFAULT_SIZE)

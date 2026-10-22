@@ -1,3 +1,4 @@
+from PyQt6.QtGui import QFont, QFontMetrics
 from PyQt6.QtWidgets import QDialog
 
 from src.controller.WindowMixin import RfidReaderMixin, ResizeFontMixin
@@ -5,6 +6,14 @@ from src.models.EntrypickupModel import EntrypickupModel
 from src.models.MyJson import MyJson
 from src.models.SettingsModel import SettingsModel
 from src.views.entrypickup.entrypickup import Ui_Form
+
+TEXT_FILL_RATIO = 0.6
+TEXT_MIN_POINT_SIZE = 10
+TEXT_MAX_POINT_SIZE = 200
+LABEL_NAMES = ['startNumLabel', 'pickedupLabel', 'lastnameLabel', 'firstnameLabel',
+               'distanceLabel', 'genderLabel', 'agegroupLabel']
+LINE_EDIT_NAMES = ['startnumLineEdit', 'pickedupLineEdit', 'lastnameLineEdit', 'firstnameLineEdit',
+                   'distanceLineEdit', 'genderLineEdit', 'agegroupLineEdit']
 
 
 class EntrypickupWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
@@ -156,26 +165,41 @@ class EntrypickupWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             self.ui.closePushButton.resizeEvent = self.resizeText
 
     def resizeText(self, event):
-        font = self._resizeFont()
-        self.ui.readRfidPushButton.setFont(font)
-        self.ui.entryPickupPushButton.setFont(font)
-        self.ui.startnumLineEdit.setFont(font)
-        self.ui.genderLabel.setFont(font)
-        self.ui.startNumLabel.setFont(font)
-        self.ui.firstnameLabel.setFont(font)
-        self.ui.firstnameLineEdit.setFont(font)
-        self.ui.agegroupLineEdit.setFont(font)
-        self.ui.lastnameLineEdit.setFont(font)
-        self.ui.genderLineEdit.setFont(font)
-        self.ui.pickedupLabel.setFont(font)
-        self.ui.pickedupLineEdit.setFont(font)
-        self.ui.lastnameLabel.setFont(font)
-        self.ui.distanceLabel.setFont(font)
-        self.ui.distanceLineEdit.setFont(font)
-        self.ui.agegroupLabel.setFont(font)
-        self.ui.entryPickdownPushButton.setFont(font)
-        self.ui.statusBar.setFont(font)
-        self.ui.closePushButton.setFont(font)
+        self.ui.statusBar.setFont(self._resizeFont())
+        self.ui.readRfidPushButton.setFont(self._fitGroupFont([self.ui.readRfidPushButton], fit_width=True))
+        pickup_buttons = [self.ui.entryPickupPushButton, self.ui.entryPickdownPushButton]
+        pickup_buttons_font = self._fitGroupFont(pickup_buttons, fit_width=True)
+        for button in pickup_buttons:
+            button.setFont(pickup_buttons_font)
+        labels = [getattr(self.ui, name) for name in LABEL_NAMES]
+        labels_font = self._fitGroupFont(labels, fit_width=True)
+        for label in labels:
+            label.setFont(labels_font)
+        # A szövegmezők tartalma változik, ezért csak a magasságukat töltik ki.
+        line_edits = [getattr(self.ui, name) for name in LINE_EDIT_NAMES]
+        line_edits_font = self._fitGroupFont(line_edits, fit_width=False)
+        for line_edit in line_edits:
+            line_edit.setFont(line_edits_font)
+        self.ui.closePushButton.setFont(self._resizeCloseButtonFont())
+
+    def _fitGroupFont(self, widgets, fit_width):
+        font = QFont(widgets[0].font())
+        font.setPointSize(min(self._fitTextPointSize(widget, fit_width) for widget in widgets))
+        return font
+
+    def _fitTextPointSize(self, widget, fit_width):
+        font = QFont(widget.font())
+        text = widget.text() if fit_width else ''
+        available_width = widget.width() * TEXT_FILL_RATIO
+        available_height = widget.height() * TEXT_FILL_RATIO
+        fitting_size = TEXT_MIN_POINT_SIZE
+        for candidate_size in range(TEXT_MIN_POINT_SIZE, TEXT_MAX_POINT_SIZE + 1):
+            font.setPointSize(candidate_size)
+            metrics = QFontMetrics(font)
+            if metrics.horizontalAdvance(text) > available_width or metrics.height() > available_height:
+                break
+            fitting_size = candidate_size
+        return fitting_size
 
     def closeEvent(self, event):
         self.__closing = True

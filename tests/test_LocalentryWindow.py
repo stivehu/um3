@@ -1,7 +1,7 @@
 import pytest, pytest_mock
 
 from PyQt6 import QtCore
-from PyQt6.QtWidgets import QMessageBox
+from PyQt6.QtWidgets import QMessageBox, QSizePolicy
 
 import src.models.EnrtyModel
 from src.chafonrfid.Chafonrfid import Chafonrfid
@@ -19,6 +19,49 @@ def test_resize_text(qtbot, mocker):
     widget.localentry.resize(640, 480)
     widget.localentry.resize(320, 240)
     widget.localentry.resize(160, 80)
+
+
+BUTTON_NAMES = ['readRfidPushButton', 'newPushButton', 'savePushButton', 'closePushButton']
+
+
+def test_resize_text_makes_buttons_font_smaller_than_other_text(qtbot, mocker):
+    mocker.patch('src.models.RemoteApiModel.RemoteApiModel.sendAjaxRequest', return_value=distances)
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.localEntrypushButton, QtCore.Qt.MouseButton.LeftButton)
+    widget.localentry.resize(1600, 1200)
+
+    widget.localentry.resizeText(None)
+
+    ui = widget.localentry.ui
+    close_size = ui.closePushButton.font().pointSize()
+    for name in BUTTON_NAMES:
+        assert getattr(ui, name).font().pointSize() == close_size
+    assert close_size < ui.lastnameLineEdit.font().pointSize()
+
+
+@pytest.mark.parametrize('button_name', BUTTON_NAMES)
+def test_buttons_have_small_fixed_size_policy(qtbot, mocker, button_name):
+    mocker.patch('src.models.RemoteApiModel.RemoteApiModel.sendAjaxRequest', return_value=distances)
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.localEntrypushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    policy = getattr(widget.localentry.ui, button_name).sizePolicy()
+
+    assert policy.horizontalPolicy() == QSizePolicy.Policy.Fixed
+    assert policy.verticalPolicy() == QSizePolicy.Policy.Fixed
+
+
+def test_bottom_buttons_are_right_aligned(qtbot, mocker):
+    mocker.patch('src.models.RemoteApiModel.RemoteApiModel.sendAjaxRequest', return_value=distances)
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.localEntrypushButton, QtCore.Qt.MouseButton.LeftButton)
+    ui = widget.localentry.ui
+    layout = ui.horizontalLayout_10
+
+    assert layout.itemAt(0).spacerItem() is not None
+    assert layout.itemAt(1).widget() is ui.newPushButton
+    assert layout.itemAt(2).widget() is ui.savePushButton
+    assert layout.itemAt(3).widget() is ui.closePushButton
 
 
 def test_close_event(qtbot, mocker):

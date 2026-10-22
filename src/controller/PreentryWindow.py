@@ -86,7 +86,6 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.__widget_dict['pushButtons']["insert"] = self.ui.insertpushButton
         self.__widget_dict['pushButtons']["save"] = self.ui.savepushButton
         self.__widget_dict['pushButtons']["insertSaveNext"] = self.ui.insertSaveNextpushButton
-        self.__widget_dict['pushButtons']["close"] = self.ui.closepushButton
 
     def connectSignalsSlots(self):
         self.ui.prevpushButton.clicked.connect(self.actionPrevButton)
@@ -253,6 +252,7 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         for widgetTypes in self.__widget_dict.values():
             for widget in widgetTypes.values():
                 widget.setFont(font)
+        self.ui.closepushButton.setFont(self._resizeCloseButtonFont())
 
     def initTimer(self):
         self.timer = QTimer()

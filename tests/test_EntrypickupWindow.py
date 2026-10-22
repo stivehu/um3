@@ -2,7 +2,8 @@ import time
 
 import pytest, pytest_mock
 from PyQt6 import QtCore
-from PyQt6.QtWidgets import QWidget
+from PyQt6.QtGui import QFont, QFontMetrics
+from PyQt6.QtWidgets import QWidget, QSizePolicy
 
 from src.controller.ApplicationWindow import ApplicationWindow
 from src.controller.EntrypickupWindow import EntrypickupWindow
@@ -177,6 +178,14 @@ READ_ERROR = "Nincs olvasó"
 GREEN_STYLE = 'background-color: rgb(138, 226, 52);'
 RED_STYLE = 'background-color: rgb(239, 41, 41);'
 DIVISOR = 40
+CLOSE_BUTTON_DIVISOR = 80
+TEXT_FILL_RATIO = 0.6
+TEXT_MIN_POINT_SIZE = 10
+LABEL_NAMES = ['startNumLabel', 'pickedupLabel', 'lastnameLabel', 'firstnameLabel',
+               'distanceLabel', 'genderLabel', 'agegroupLabel']
+LINE_EDIT_NAMES = ['startnumLineEdit', 'pickedupLineEdit', 'lastnameLineEdit', 'firstnameLineEdit',
+                   'distanceLineEdit', 'genderLineEdit', 'agegroupLineEdit']
+FIT_WIDGET_NAMES = ['readRfidPushButton', 'entryPickupPushButton', 'entryPickdownPushButton'] + LABEL_NAMES + LINE_EDIT_NAMES
 
 
 @pytest.fixture
@@ -226,9 +235,118 @@ def test_resize_text_sets_font_from_window_width(window):
     window.resizeText(None)
 
     expected_size = window.rect().width() // DIVISOR
-    assert window.ui.readRfidPushButton.font().pointSize() == expected_size
     assert window.ui.statusBar.font().pointSize() == expected_size
-    assert window.ui.closePushButton.font().pointSize() == expected_size
+    assert window.ui.closePushButton.font().pointSize() == window.rect().width() // CLOSE_BUTTON_DIVISOR
+
+
+def text_fits(widget, font, text):
+    metrics = QFontMetrics(font)
+    return (metrics.horizontalAdvance(text) <= widget.width() * TEXT_FILL_RATIO
+            and metrics.height() <= widget.height() * TEXT_FILL_RATIO)
+
+
+def resize_all(window, names, width, height):
+    widgets = [getattr(window.ui, name) for name in names]
+    for widget in widgets:
+        widget.resize(width, height)
+    return widgets
+
+
+def test_fit_text_point_size_uses_largest_size_that_fills_widget(window):
+    button = window.ui.entryPickupPushButton
+    button.resize(600, 150)
+
+    size = window._fitTextPointSize(button, fit_width=True)
+
+    font = QFont(button.font())
+    font.setPointSize(size)
+    assert text_fits(button, font, button.text())
+    font.setPointSize(size + 1)
+    assert not text_fits(button, font, button.text())
+
+
+def test_fit_text_point_size_ignores_text_width_when_not_fitting_width(window):
+    line_edit = window.ui.lastnameLineEdit
+    line_edit.setText('Nagyon hosszú vezetéknév, ami nem férne ki')
+    line_edit.resize(200, 150)
+
+    size = window._fitTextPointSize(line_edit, fit_width=False)
+
+    font = QFont(line_edit.font())
+    font.setPointSize(size)
+    assert text_fits(line_edit, font, '')
+    assert size > window._fitTextPointSize(line_edit, fit_width=True)
+
+
+def test_fit_text_point_size_grows_with_widget(window):
+    label = window.ui.startNumLabel
+    label.resize(300, 80)
+    small_size = window._fitTextPointSize(label, fit_width=True)
+    label.resize(900, 240)
+
+    assert window._fitTextPointSize(label, fit_width=True) > small_size
+
+
+def test_fit_text_point_size_keeps_minimum_size_for_tiny_widget(window):
+    label = window.ui.startNumLabel
+    label.resize(10, 5)
+
+    assert window._fitTextPointSize(label, fit_width=True) == TEXT_MIN_POINT_SIZE
+
+
+def test_fit_group_font_uses_smallest_fitting_size(window):
+    labels = resize_all(window, LABEL_NAMES, 400, 100)
+
+    font = window._fitGroupFont(labels, fit_width=True)
+
+    assert font.pointSize() == min(window._fitTextPointSize(label, fit_width=True) for label in labels)
+
+
+@pytest.mark.parametrize('names', [
+    ['entryPickupPushButton', 'entryPickdownPushButton'],
+    LABEL_NAMES,
+    LINE_EDIT_NAMES,
+])
+def test_resize_text_sets_same_fitted_font_within_group(window, names):
+    widgets = resize_all(window, names, 600, 150)
+
+    window.resizeText(None)
+
+    sizes = {widget.font().pointSize() for widget in widgets}
+    assert len(sizes) == 1
+    assert sizes.pop() > TEXT_MIN_POINT_SIZE
+
+
+def test_resize_text_line_edits_fill_their_height(window):
+    line_edits = resize_all(window, LINE_EDIT_NAMES, 600, 150)
+
+    window.resizeText(None)
+
+    assert line_edits[0].font().pointSize() == window._fitTextPointSize(line_edits[0], fit_width=False)
+
+
+@pytest.mark.parametrize('widget_name', FIT_WIDGET_NAMES)
+def test_fit_widgets_can_shrink_below_font_size_hint(window, widget_name):
+    widget = getattr(window.ui, widget_name)
+
+    assert widget.minimumSize().width() > 0
+    assert widget.minimumSize().height() > 0
+
+
+def test_bottom_buttons_are_in_one_row_with_close_on_right(window):
+    layout = window.ui.horizontalLayout_buttons
+
+    assert layout.itemAt(0).widget() is window.ui.entryPickupPushButton
+    assert layout.itemAt(1).widget() is window.ui.entryPickdownPushButton
+    assert layout.itemAt(2).widget() is window.ui.closePushButton
+
+
+@pytest.mark.parametrize('button_name', ['entryPickupPushButton', 'entryPickdownPushButton'])
+def test_pickup_buttons_have_expanding_size_policy(window, button_name):
+    policy = getattr(window.ui, button_name).sizePolicy()
+
+    assert policy.horizontalPolicy() == QSizePolicy.Policy.Expanding
+    assert policy.verticalPolicy() == QSizePolicy.Policy.Expanding
 
 
 def test_read_rfid_picked_up_entry_enables_only_pickdown(window, mocker):

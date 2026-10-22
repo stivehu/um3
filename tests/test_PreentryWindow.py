@@ -34,6 +34,16 @@ def test_resize_text_with_auto_resize_enabled(qtbot, mocker):
     widget.preentry.resize(160, 80)
 
 
+def test_resize_text_makes_close_button_font_smaller(qtbot):
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    widget.preentry.resize(1600, 1200)
+
+    widget.preentry.resizeText(None)
+
+    assert widget.preentry.ui.closepushButton.font().pointSize() < widget.preentry.ui.savepushButton.font().pointSize()
+
+
 def test_close_event(qtbot):
     widget = ApplicationWindow()
     qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)

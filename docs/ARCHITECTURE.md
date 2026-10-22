@@ -45,6 +45,8 @@ visszaadja a szülő ablakot.
     `PreentryWindow` használja (lásd Buktatók 10.)
   - `ResizeFontMixin._resizeFont(self, divisor=40, default_size=14)` — az
     ablak méretezéséhez a betűméretet számoló közös logika
+  - `ResizeFontMixin._resizeCloseButtonFont(self)` — a Bezárás gomb
+    betűmérete `_resizeFont(80, 10)`-zel (kisebb, fix méret)
 - `ApplicationWindow` — fő hub, megnyitja az almenüket
   - `readRfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
@@ -71,6 +73,12 @@ visszaadja a szülő ablakot.
     flag, `closeEvent` megvárja a workert, lásd Buktatók 10.)
   - `fillFields(self, entry: dict)` — nevező adatok kiírása, `pickedUp`
     állapot szerint zöld/piros háttér
+  - `resizeText(self, event)` — címkék/gombok/szövegmezők közös betűmérete
+    a `_fitGroupFont` szerint (csoportonként a legkisebb illeszkedő méret)
+  - `_fitGroupFont(self, widgets, fit_width) -> QFont` /
+    `_fitTextPointSize(self, widget, fit_width) -> int` — a csoport
+    legnagyobb olyan pontméretet adja, amely a szöveget (vagy magasságot)
+    `TEXT_FILL_RATIO` arányban kitölti
 - `ChipControllWindow` — időzített (QTimer) chip-kontroll olvasás
   - `scanrfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`

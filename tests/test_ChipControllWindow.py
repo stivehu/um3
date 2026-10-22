@@ -135,6 +135,8 @@ def test_close_event_while_read_in_flight_does_not_crash(qtbot, mocker):
 NOT_PICKEDUP_STYLESHEET = 'background-color: rgb(239, 41, 41);'
 RESIZE_FONT_DIVISOR = 40
 RESIZE_FONT_DEFAULT_SIZE = 14
+CLOSE_BUTTON_FONT_DIVISOR = 80
+CLOSE_BUTTON_FONT_DEFAULT_SIZE = 10
 
 
 def test_resize_text_scales_font_with_window(qtbot, mocker):
@@ -150,7 +152,9 @@ def test_resize_text_scales_font_with_window(qtbot, mocker):
         return max(chip.rect().width() // RESIZE_FONT_DIVISOR, RESIZE_FONT_DEFAULT_SIZE)
 
     qtbot.waitUntil(lambda: chip.ui.startnumLineEdit.font().pointSize() == expected_font_size(), timeout=2000)
-    assert chip.ui.closePushButton.font().pointSize() == expected_font_size()
+    expected_close_size = max(chip.rect().width() // CLOSE_BUTTON_FONT_DIVISOR, CLOSE_BUTTON_FONT_DEFAULT_SIZE)
+    assert chip.ui.closePushButton.font().pointSize() == expected_close_size
+    assert chip.ui.closePushButton.font().pointSize() < chip.ui.startnumLineEdit.font().pointSize()
 
 
 def test_scanrfid_marks_not_pickedup_entry_red(qtbot, mocker):

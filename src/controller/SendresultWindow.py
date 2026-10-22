@@ -48,7 +48,7 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.ui.timestampLineEdit.setFont(font)
         self.ui.timestampLabel.setFont(font)
         self.ui.statusBar.setFont(font)
-        self.ui.closePushButton.setFont(font)
+        self.ui.closePushButton.setFont(self._resizeCloseButtonFont())
 
     def initResize(self):
         if self.__settings.get_auto_resize_window():
