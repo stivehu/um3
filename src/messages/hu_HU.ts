@@ -214,6 +214,31 @@
         <translation>Nem fizetett! Erre ne ragassz csipet!</translation>
     </message>
     <message>
+        <location filename="../controller/SendresultWindow.py" line="44"/>
+        <source>OFFLINE mode, results are saved to file only</source>
+        <translation>OFFLINE mód, az eredmények csak fájlba mentődnek</translation>
+    </message>
+    <message>
+        <location filename="../controller/SendresultWindow.py" line="53"/>
+        <source>The clock is not synchronized</source>
+        <translation>Az óra nincs szinkronizálva</translation>
+    </message>
+    <message>
+        <location filename="../controller/SendresultWindow.py" line="54"/>
+        <source>Last clock sync: %s</source>
+        <translation>Utolsó óraszinkron: %s</translation>
+    </message>
+    <message>
+        <location filename="../controller/SendresultWindow.py" line="136"/>
+        <source>Offline save failed: %s</source>
+        <translation>Offline mentés sikertelen: %s</translation>
+    </message>
+    <message>
+        <location filename="../controller/SendresultWindow.py" line="145"/>
+        <source>Offline saved: %s (%d rows)</source>
+        <translation>Offline mentve: %s (%d sor)</translation>
+    </message>
+    <message>
         <location filename="../views/settings/settings.ui" line="64"/>
         <source>Entry site url</source>
         <translation>Nevező oldal url-je</translation>
@@ -571,6 +596,11 @@
         <location filename="../views/sendresult/sendresult.ui" line="175"/>
         <source>Timestamp</source>
         <translation>Időbélyeg</translation>
+    </message>
+    <message>
+        <location filename="../views/sendresult/sendresult.ui" line="202"/>
+        <source>Chip</source>
+        <translation>Chip</translation>
     </message>
     <message>
         <location filename="../views/sendresult/sendresult.ui" line="188"/>

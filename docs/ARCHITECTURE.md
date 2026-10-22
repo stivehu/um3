@@ -100,6 +100,13 @@ visszaadja a szülő ablakot.
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
     dolgozza fel a GUI szálon (`__reading_rfid` flag, `closeEvent` megvárja a
     workert, lásd Buktatók 10.) → `EntrypickupModel.create_entry_timestamp_from_rfid()`
+  - offline módban (`get_result_send_mode()`) a hálózati hívás helyett
+    `saveOffline(rfid)` → `OfflineResultModel.append()`: a mezőkben chip +
+    időbélyeg (rajtszám/név üres), státuszsoron a fájl és az ablakban mentett
+    sorok száma; írási hibánál piros státusz, a timer fut tovább. Az ablak- és
+    a csoportcím jelzi az offline módot és `TimeClient.last_synced_at`-et
+    (vagy hogy az óra nincs szinkronizálva). A `rfidLabel`/`rfidLineEdit`
+    online módban rejtett
 - `ShowResultWindow` — "Eredmény kijelző": beágyazott `QWebEngineView`-ban
   mutatja a timing szerver publikus eredményoldalait, kioszk-képernyőként
   - alapból a `/entry/result` (összes futó) oldalt tölti be
@@ -162,6 +169,12 @@ visszaadja a szülő ablakot.
 - `AgegroupModel` / `DistanceModel` / `GenderModel` — combo-boxokat feltöltő
   referenciaadat modellek; mindhárom szerver-hívással inicializálódik a
   konstruktorban (lásd Buktatók)
+- `OfflineResultModel(file_name)` — Qt-mentes; `append(rfid, timestamp) -> dict`
+  `uuid4` `event_uuid`-dal egy CSV sort fűz a fájlhoz (`FIELDNAMES`:
+  `event_uuid,rfid,timestamp`, `TIMESTAMP_FORMAT` helyi idő mikroszekundummal),
+  fejléc csak új/üres fájlnál, soronként `flush` + `os.fsync`; a fájlt a
+  timelaps „Offline eredmény feltöltése” dolgozza fel (`ON CONFLICT (event_uuid)
+  DO NOTHING`, így újrafeltölthető)
 - `MyJson.loads(data)` — biztonságos JSON parse, hibán `None`-t ad vissza
   kivétel helyett
 
@@ -182,7 +195,9 @@ visszaadja a szülő ablakot.
 ### `src/Timesync/` — NTP-szerű óraszinkron kliens/szerver
 Saját beágyazott git repóval rendelkezik, lásd Buktatók.
 - `TimeClient.run(self)` — csatlakozik a szerverhez, kiszámítja a hálózati
-  késleltetést, majd `set_time()`-mal beállítja a helyi órát
+  késleltetést, majd `set_time()`-mal beállítja a helyi órát; sikernél a
+  `TimeClient.last_synced_at` osztályattribútumba írja az idejét (csak a
+  folyamat élettartamáig, a `SendresultWindow` offline módban mutatja)
 - `TimeServer.run(self)` — egyszerű echo-szerver: visszaküldi a saját idejét a
   kliens időbélyegével együtt
 

@@ -55,3 +55,29 @@ def test_set_time_on_linux_uses_sudo_date(mocker):
     command = system_mock.call_args.args[0]
     assert 'sudo date' in command
     assert 'powershell' not in command
+
+
+def test_run_records_last_synced_at_on_success(mocker):
+    mocker.patch.object(TimeClient, 'last_synced_at', None)
+    client = TimeClient()
+    fake_socket = mocker.Mock()
+    fake_socket.recv.return_value = b'1000.3 1000.0'
+    mocker.patch('src.Timesync.src.TimeClient.socket.socket', return_value=fake_socket)
+    mocker.patch.object(client, 'set_time')
+
+    client.run()
+
+    assert isinstance(TimeClient.last_synced_at, datetime.datetime)
+
+
+def test_run_keeps_last_synced_at_on_connection_refused(mocker):
+    mocker.patch.object(TimeClient, 'last_synced_at', None)
+    client = TimeClient()
+    fake_socket = mocker.Mock()
+    fake_socket.connect.side_effect = ConnectionRefusedError
+    mocker.patch('src.Timesync.src.TimeClient.socket.socket', return_value=fake_socket)
+
+    client.run()
+
+    assert TimeClient.last_synced_at is None
+    assert client.error == "Connection Refused Error"
