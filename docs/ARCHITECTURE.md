@@ -105,6 +105,10 @@ visszaadja a szülő ablakot.
   - alapból a `/entry/result` (összes futó) oldalt tölti be
   - `setFullScreen(self, enabled)` — a checkable "Teljes képernyő" gomb
     (`fullScreenPushButton`) be/ki kapcsolja a `WindowFullScreen` állapotot
+    és teljes képernyőn elrejti a (egyforma méretű) gombokat; ilyenkor
+    alkalmazásszintű `eventFilter` figyeli a dupla kattintást (a
+    `QWebEngineView` gyerek widgetje kapja az egéreseményt), ami kikapcsolja
+    a gombot és visszalép
   - `scanrfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
     dolgozza fel a GUI szálon, majd `handleRfid(rfid)` dönt: olvasott chipnél

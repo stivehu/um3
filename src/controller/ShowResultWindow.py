@@ -1,7 +1,7 @@
 from time import monotonic
 
-from PyQt6.QtCore import Qt, QTimer, QUrl
-from PyQt6.QtWidgets import QDialog
+from PyQt6.QtCore import QEvent, Qt, QTimer, QUrl
+from PyQt6.QtWidgets import QApplication, QDialog, QWidget
 
 from src.controller.WindowMixin import RfidReaderMixin, ResizeFontMixin
 from src.models.ResultModel import ResultModel
@@ -37,10 +37,25 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.ui.fullScreenPushButton.toggled.connect(self.setFullScreen)
 
     def setFullScreen(self, enabled):
+        self.ui.fullScreenPushButton.setVisible(not enabled)
+        self.ui.closePushButton.setVisible(not enabled)
         if enabled:
+            QApplication.instance().installEventFilter(self)
             self.setWindowState(self.windowState() | Qt.WindowState.WindowFullScreen)
         else:
+            QApplication.instance().removeEventFilter(self)
             self.setWindowState(self.windowState() & ~Qt.WindowState.WindowFullScreen)
+
+    # a QWebEngineView a saját gyerek widgetjének adja az egéreseményeket, ezért alkalmazásszinten
+    # figyeljük a dupla kattintást
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.MouseButtonDblClick and self.__isOwnWidget(obj):
+            self.ui.fullScreenPushButton.setChecked(False)
+            return True
+        return super().eventFilter(obj, event)
+
+    def __isOwnWidget(self, obj):
+        return isinstance(obj, QWidget) and (obj is self or self.isAncestorOf(obj))
 
     def initTimer(self):
         self.timer = QTimer()
@@ -54,7 +69,7 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
     def resizeText(self, event):
         font = self._resizeFont()
         self.ui.statusBar.setFont(font)
-        self.ui.closePushButton.setFont(self._resizeCloseButtonFont())
+        self.ui.closePushButton.setFont(font)
         self.ui.fullScreenPushButton.setFont(font)
 
     def initResize(self):
@@ -115,6 +130,7 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
 
     def closeEvent(self, event):
         self.__closing = True
+        QApplication.instance().removeEventFilter(self)
         self.timer.stop()
         if self.__read_worker is not None and self.__read_worker.isRunning():
             self.__read_worker.wait(6000)

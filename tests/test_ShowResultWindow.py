@@ -211,3 +211,42 @@ def test_full_screen_button_exits_full_screen_on_second_click(qtbot):
 
     assert not window.windowState() & QtCore.Qt.WindowState.WindowFullScreen
     window.close()
+
+
+def test_buttons_have_equal_size(qtbot):
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.showResultPushButton, QtCore.Qt.MouseButton.LeftButton)
+    window = widget.showResultWindow
+
+    window.resize(900, 600)
+    window.layout().activate()
+
+    assert window.ui.fullScreenPushButton.size() == window.ui.closePushButton.size()
+    assert window.ui.fullScreenPushButton.font().pointSize() == window.ui.closePushButton.font().pointSize()
+    window.close()
+
+
+def test_full_screen_hides_buttons(qtbot):
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.showResultPushButton, QtCore.Qt.MouseButton.LeftButton)
+    window = widget.showResultWindow
+
+    qtbot.mouseClick(window.ui.fullScreenPushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    assert window.ui.fullScreenPushButton.isHidden()
+    assert window.ui.closePushButton.isHidden()
+    window.close()
+
+
+def test_double_click_exits_full_screen_and_shows_buttons(qtbot):
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.showResultPushButton, QtCore.Qt.MouseButton.LeftButton)
+    window = widget.showResultWindow
+    qtbot.mouseClick(window.ui.fullScreenPushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    qtbot.mouseDClick(window.ui.webView, QtCore.Qt.MouseButton.LeftButton)
+
+    assert not window.windowState() & QtCore.Qt.WindowState.WindowFullScreen
+    assert not window.ui.fullScreenPushButton.isHidden()
+    assert not window.ui.closePushButton.isHidden()
+    window.close()
