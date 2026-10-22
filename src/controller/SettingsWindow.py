@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import (QDialog)
+from PyQt6.QtWidgets import (QDialog, QFileDialog)
 
 from src.controller.WindowMixin import ResizeFontMixin
 from src.models.SettingsModel import SettingsModel
@@ -6,6 +6,8 @@ from src.views.settings.settings import Ui_Form
 
 
 class SettingsWindow(QDialog, ResizeFontMixin):
+    OFFLINE_RESULT_FILE_FILTER = "CSV (*.csv)"
+
     def __init__(self, parent=None):
         super(SettingsWindow, self).__init__(parent)
         self.ui = Ui_Form()
@@ -24,10 +26,22 @@ class SettingsWindow(QDialog, ResizeFontMixin):
     def connectSignalsSlots(self):
         self.ui.savePushButton.clicked.connect(self.actionSavePushButton)
         self.ui.closePushButton.clicked.connect(self.close)
+        self.ui.offlineResultFileBrowsePushButton.clicked.connect(self.actionOfflineResultFileBrowsePushButton)
 
     def actionSavePushButton(self):
         self.collectSettings()
         self.__settings.save_config()
+
+    def actionOfflineResultFileBrowsePushButton(self):
+        file_name, _ = QFileDialog.getSaveFileName(
+            self,
+            self.ui.offlineResultFileLabel.text(),
+            self.ui.offlineResultFileLineEdit.text(),
+            self.OFFLINE_RESULT_FILE_FILTER,
+            options=QFileDialog.Option.DontConfirmOverwrite
+        )
+        if file_name:
+            self.ui.offlineResultFileLineEdit.setText(file_name)
 
     def collectSettings(self):
         self.__settings.set_server_ip(self.ui.serverIpLineEdit.text())
@@ -38,6 +52,11 @@ class SettingsWindow(QDialog, ResizeFontMixin):
         self.__settings.set_auto_resize_window(self.ui.autoResizeWindowCheckBox.isChecked())
         self.__settings.set_comm_port(self.ui.commPortComboBox.itemText(self.ui.commPortComboBox.currentIndex()))
         self.__settings.set_entry_site_url(self.ui.entrySiteUrllLineEdit.text())
+        if self.ui.offlineResultSendModeRadioButton.isChecked():
+            self.__settings.set_result_send_mode(SettingsModel.RESULT_SEND_MODE_OFFLINE)
+        else:
+            self.__settings.set_result_send_mode(SettingsModel.RESULT_SEND_MODE_ONLINE)
+        self.__settings.set_offline_result_file(self.ui.offlineResultFileLineEdit.text())
 
     def initValues(self):
         self.ui.serverIpLineEdit.setText(self.__settings.get_server_ip())
@@ -47,6 +66,10 @@ class SettingsWindow(QDialog, ResizeFontMixin):
         self.ui.autoMaximizeOpeningWindowCheckBox.setChecked(self.__settings.get_auto_maximize_opening_window())
         self.ui.autoResizeWindowCheckBox.setChecked(self.__settings.get_auto_resize_window())
         self.ui.entrySiteUrllLineEdit.setText(self.__settings.get_entry_site_url())
+        offline = self.__settings.get_result_send_mode() == SettingsModel.RESULT_SEND_MODE_OFFLINE
+        self.ui.offlineResultSendModeRadioButton.setChecked(offline)
+        self.ui.onlineResultSendModeRadioButton.setChecked(not offline)
+        self.ui.offlineResultFileLineEdit.setText(self.__settings.get_offline_result_file())
         index = self.ui.commPortComboBox.findText(self.__settings.get_comm_port())
         if index >= 0:
             self.ui.commPortComboBox.setCurrentIndex(index)
@@ -67,6 +90,12 @@ class SettingsWindow(QDialog, ResizeFontMixin):
         self.ui.showResultMaxDisplayTimeLabel.setFont(font)
         self.ui.autoMaximizeOpeningWindowLabel.setFont(font)
         self.ui.autoResizeWindowLabel.setFont(font)
+        self.ui.resultSendModeLabel.setFont(font)
+        self.ui.onlineResultSendModeRadioButton.setFont(font)
+        self.ui.offlineResultSendModeRadioButton.setFont(font)
+        self.ui.offlineResultFileLabel.setFont(font)
+        self.ui.offlineResultFileLineEdit.setFont(font)
+        self.ui.offlineResultFileBrowsePushButton.setFont(font)
         # self.ui.commPortComboBox.setFont(font)
         # self.ui.commPortLabel.setFont(font)
         self.ui.savePushButton.setFont(font)
@@ -84,6 +113,9 @@ class SettingsWindow(QDialog, ResizeFontMixin):
             self.ui.showResultMaxDisplayTimeLabel.resizeEvent = self.resizeText
             self.ui.autoMaximizeOpeningWindowLabel.resizeEvent = self.resizeText
             self.ui.autoResizeWindowLabel.resizeEvent = self.resizeText
+            self.ui.resultSendModeLabel.resizeEvent = self.resizeText
+            self.ui.offlineResultFileLabel.resizeEvent = self.resizeText
+            self.ui.offlineResultFileLineEdit.resizeEvent = self.resizeText
             self.ui.savePushButton.resizeEvent = self.resizeText
             self.ui.closePushButton.resizeEvent = self.resizeText
             # self.ui.commPortLabel = self.resizeText

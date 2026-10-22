@@ -3,6 +3,9 @@ from configparser import ConfigParser
 
 
 class SettingsModel(object):
+    RESULT_SEND_MODE_ONLINE = 'online'
+    RESULT_SEND_MODE_OFFLINE = 'offline'
+    DEFAULT_OFFLINE_RESULT_FILE = 'offline-results.csv'
 
     def __init__(self):
         self.__config = ConfigParser()
@@ -16,7 +19,9 @@ class SettingsModel(object):
             "CommPort": self.get_default_com_port(),
             "EntrySiteUrl": "https://www.polarsport.hu/",
             "EntrySiteUsername": False,
-            "EntrySitePassword": False
+            "EntrySitePassword": False,
+            "ResultSendMode": self.RESULT_SEND_MODE_ONLINE,
+            "OfflineResultFile": self.DEFAULT_OFFLINE_RESULT_FILE
         }
         self.__config.read("um.conf")
 
@@ -108,4 +113,18 @@ class SettingsModel(object):
 
     def set_entry_site_password(self, value):
         self.__config['DEFAULT']['EntrySitePassword'] = value
+        return self
+
+    def get_result_send_mode(self):
+        return self.__config['DEFAULT']['ResultSendMode']
+
+    def set_result_send_mode(self, value):
+        self.__config['DEFAULT']['ResultSendMode'] = value
+        return self
+
+    def get_offline_result_file(self):
+        return self.__config['DEFAULT']['OfflineResultFile']
+
+    def set_offline_result_file(self, value):
+        self.__config['DEFAULT']['OfflineResultFile'] = value
         return self

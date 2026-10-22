@@ -121,6 +121,9 @@ visszaadja a szülő ablakot.
     (`__blocked_rfid`/`__blocked_until`); más chip közben megjeleníthető
 - `SettingsWindow` — `um.conf` szerkesztő UI
   - `collectSettings(self)` / `initValues(self)` — UI ↔ `SettingsModel` szinkron
+  - `actionOfflineResultFileBrowsePushButton(self)` — „Tallózás”:
+    `QFileDialog.getSaveFileName` (`DontConfirmOverwrite`, mert a fájlhoz
+    hozzáfűzünk) az offline eredményfájl kiválasztásához
 - `ShowInTheBoxesWindow` — "dobozban" lévő rajtszámok listája/számlálója
   - `actionStartnumLineEditReturnPressed(self)` — kézi rajtszám → `EntryModel.setinthebox`
   - `scanrfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
@@ -133,6 +136,10 @@ visszaadja a szülő ablakot.
 - `SettingsModel` — `um.conf` wrapper `ConfigParser`-rel; `get_*`/`set_*`
   getter/setter párok, a setterek `self`-et adnak vissza (fluent), `save_config()`
   írja lemezre
+  - `get/set_result_send_mode()` — eredménybeküldés módja:
+    `RESULT_SEND_MODE_ONLINE` (alap) / `RESULT_SEND_MODE_OFFLINE`
+  - `get/set_offline_result_file()` — offline módban ide íródnak a
+    leolvasások (alap: `DEFAULT_OFFLINE_RESULT_FILE`, az `um.conf` mellett)
 - `RemoteApiModel` — HTTP kliens mindkét szerverhez
   - `sendAjaxRequest(self, link, mode='get', params=None)` — az egyetlen tényleges
     hívó; minden más `get_*_link()`/`get_*_url()` metódus csak URL-t épít

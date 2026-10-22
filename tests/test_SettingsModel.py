@@ -98,3 +98,29 @@ def test_entry_site_username_setter_getter_roundtrip():
     settings.set_entry_site_username("racer1").set_entry_site_password("secret")
     assert settings.get_entry_site_username() == "racer1"
     assert settings.get_entry_site_password() == "secret"
+
+
+def test_result_send_defaults():
+    settings = SettingsModel()
+    assert settings.get_result_send_mode() == SettingsModel.RESULT_SEND_MODE_ONLINE
+    assert settings.get_offline_result_file() == 'offline-results.csv'
+
+
+def test_result_send_setters_are_fluent():
+    settings = SettingsModel()
+    result = settings \
+        .set_result_send_mode(SettingsModel.RESULT_SEND_MODE_OFFLINE) \
+        .set_offline_result_file('/tmp/race.csv')
+    assert result is settings
+    assert settings.get_result_send_mode() == SettingsModel.RESULT_SEND_MODE_OFFLINE
+    assert settings.get_offline_result_file() == '/tmp/race.csv'
+
+
+def test_result_send_save_config():
+    SettingsModel() \
+        .set_result_send_mode(SettingsModel.RESULT_SEND_MODE_OFFLINE) \
+        .set_offline_result_file('D:\\results\\race.csv') \
+        .save_config()
+    savedsettings = SettingsModel()
+    assert savedsettings.get_result_send_mode() == SettingsModel.RESULT_SEND_MODE_OFFLINE
+    assert savedsettings.get_offline_result_file() == 'D:\\results\\race.csv'

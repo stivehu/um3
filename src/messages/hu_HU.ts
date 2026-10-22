@@ -304,6 +304,36 @@
         <translation>Ablak</translation>
     </message>
     <message>
+        <location filename="../views/settings/settings.ui" line="287"/>
+        <source>Result send</source>
+        <translation>Eredmény beküldés</translation>
+    </message>
+    <message>
+        <location filename="../views/settings/settings.ui" line="301"/>
+        <source>Result send mode</source>
+        <translation>Beküldési mód</translation>
+    </message>
+    <message>
+        <location filename="../views/settings/settings.ui" line="315"/>
+        <source>Online</source>
+        <translation>Online</translation>
+    </message>
+    <message>
+        <location filename="../views/settings/settings.ui" line="330"/>
+        <source>Offline</source>
+        <translation>Offline (fájlba)</translation>
+    </message>
+    <message>
+        <location filename="../views/settings/settings.ui" line="344"/>
+        <source>Offline result file</source>
+        <translation>Offline eredményfájl</translation>
+    </message>
+    <message>
+        <location filename="../views/settings/settings.ui" line="373"/>
+        <source>Browse</source>
+        <translation>Tallózás</translation>
+    </message>
+    <message>
         <location filename="../views/entrypickup/entrypickup.ui" line="59"/>
         <source>Entry data</source>
         <translation>Nevező adatai</translation>
