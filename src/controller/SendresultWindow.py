@@ -14,6 +14,7 @@ from src.views.sendresult.sendresult import Ui_sendresultForm
 
 class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
     ERROR_STATUS_STYLE = "font-weight: bold; color: red"
+    WARNING_STATUS_STYLE = "font-weight: bold; color: #b58900"
     OFFLINE_TITLE_STYLE = "QGroupBox::title { color: red; font-weight: bold }"
     SYNC_TIME_FORMAT = '%Y-%m-%d %H:%M:%S'
 
@@ -30,6 +31,7 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.__offline = self.__settings.get_result_send_mode() == SettingsModel.RESULT_SEND_MODE_OFFLINE
         self.__offlineResultModel = OfflineResultModel(self.__settings.get_offline_result_file())
         self.__offline_saved_count = 0
+        self.__failed_send_count = 0
         self.initMode()
         self.connectSignalsSlots()
         self.initResize()
@@ -108,19 +110,14 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.__read_worker = None
         if self.__closing:
             return
-        self.ui.statusBar.setText(error)
+        self.setStatus("", error)
         self.__rfid = rfid
-        if self.__offline:
-            if self.__rfid is not None:
-                self.saveOffline(self.__rfid)
+        if self.__rfid is None:
             return
-        entry = None
-        if self.__rfid is not None:
-            entry = MyJson.loads(self.__entrypickupModel.create_entry_timestamp_from_rfid(self.__rfid))
-        if EntrypickupModel.checkFormat(entry):
-            self.fillFields(entry)
-        # else:
-        #     self.cleanFields()
+        # előbb a fájlba, hogy szakadó hálózatnál is utólag feltölthető legyen
+        row = self.saveToFile(self.__rfid)
+        if not self.__offline:
+            self.sendOnline(self.__rfid, row)
 
     def fillFields(self, entry: dict):
         self.ui.startnumLineEdit.setText(str(entry['startnum']))
@@ -128,22 +125,45 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.ui.lastnameLineEdit.setText(entry['lastname'])
         self.ui.timestampLineEdit.setText(entry['timestamp'])
 
-    def saveOffline(self, rfid):
+    def setStatus(self, style, text):
+        self.ui.statusBar.setStyleSheet(style)
+        self.ui.statusBar.setText(text)
+
+    def saveToFile(self, rfid):
+        read_at = datetime.datetime.now()
         try:
-            row = self.__offlineResultModel.append(rfid, datetime.datetime.now())
+            row = self.__offlineResultModel.append(rfid, read_at)
         except OSError as e:
-            self.ui.statusBar.setStyleSheet(self.ERROR_STATUS_STYLE)
-            self.ui.statusBar.setText(QCoreApplication.translate("Form", "Offline save failed: %s") % e)
-            return
+            self.setStatus(self.ERROR_STATUS_STYLE,
+                           QCoreApplication.translate("Form", "Saving to file failed: %s") % e)
+            return None
+        if self.__offline:
+            self.showOfflineSaved(row, self.__offlineResultModel.daily_file_name(read_at))
+        return row
+
+    def showOfflineSaved(self, row, file_name):
         self.__offline_saved_count += 1
         self.ui.startnumLineEdit.clear()
         self.ui.firstnameLineEdit.clear()
         self.ui.lastnameLineEdit.clear()
         self.ui.rfidLineEdit.setText(row['rfid'])
         self.ui.timestampLineEdit.setText(row['timestamp'])
-        self.ui.statusBar.setStyleSheet("")
-        self.ui.statusBar.setText(QCoreApplication.translate("Form", "Offline saved: %s (%d rows)")
-                                  % (self.__offlineResultModel.file_name, self.__offline_saved_count))
+        self.setStatus("", QCoreApplication.translate("Form", "Offline saved: %s (%d rows)")
+                       % (file_name, self.__offline_saved_count))
+
+    def sendOnline(self, rfid, row):
+        event_uuid = None if row is None else row['event_uuid']
+        entry = MyJson.loads(self.__entrypickupModel.create_entry_timestamp_from_rfid(rfid, event_uuid))
+        if entry is None:
+            self.__failed_send_count += 1
+            # a fájlírási hiba a súlyosabb, azt nem írjuk felül
+            if row is not None:
+                self.setStatus(self.WARNING_STATUS_STYLE,
+                               QCoreApplication.translate("Form", "Server not reachable, saved to file (%d failed)")
+                               % self.__failed_send_count)
+            return
+        if EntrypickupModel.checkFormat(entry):
+            self.fillFields(entry)
 
     def closeEvent(self, event):
         self.__closing = True

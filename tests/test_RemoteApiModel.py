@@ -31,6 +31,21 @@ def test_get_update_pickeding_url(mocker):
     assert remoteApiModel.get_update_pickeding_url('ABCED', None) == None
 
 
+def test_create_entry_timestamp_from_rfid_without_event_uuid(mocker):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_server_ip', return_value="192.168.0.115")
+    remoteApiModel = RemoteApiModel()
+    assert remoteApiModel.create_entry_timestamp_from_rfid('ABCED') == \
+           'http://192.168.0.115/api/entry/create-timestamp-from-rfid?rfid=ABCED'
+
+
+def test_create_entry_timestamp_from_rfid_with_event_uuid(mocker):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_server_ip', return_value="192.168.0.115")
+    remoteApiModel = RemoteApiModel()
+    assert remoteApiModel.create_entry_timestamp_from_rfid('ABCED', '3f2c9a4e-1b7d-4c2a-9e5f-0a1b2c3d4e5f') == \
+           'http://192.168.0.115/api/entry/create-timestamp-from-rfid?rfid=ABCED' \
+           '&event_uuid=3f2c9a4e-1b7d-4c2a-9e5f-0a1b2c3d4e5f'
+
+
 def test_get_result_url(mocker):
     mocker.patch('src.models.SettingsModel.SettingsModel.get_server_ip', return_value="192.168.0.115")
     remoteApiModel = RemoteApiModel()

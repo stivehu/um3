@@ -229,14 +229,19 @@
         <translation>Utolsó óraszinkron: %s</translation>
     </message>
     <message>
-        <location filename="../controller/SendresultWindow.py" line="136"/>
-        <source>Offline save failed: %s</source>
-        <translation>Offline mentés sikertelen: %s</translation>
+        <location filename="../controller/SendresultWindow.py" line="138"/>
+        <source>Saving to file failed: %s</source>
+        <translation>Fájlba írás sikertelen: %s</translation>
     </message>
     <message>
-        <location filename="../controller/SendresultWindow.py" line="145"/>
+        <location filename="../controller/SendresultWindow.py" line="151"/>
         <source>Offline saved: %s (%d rows)</source>
         <translation>Offline mentve: %s (%d sor)</translation>
+    </message>
+    <message>
+        <location filename="../controller/SendresultWindow.py" line="162"/>
+        <source>Server not reachable, saved to file (%d failed)</source>
+        <translation>Szerver nem érhető el — fájlba mentve (%d sikertelen beküldés)</translation>
     </message>
     <message>
         <location filename="../views/settings/settings.ui" line="64"/>
@@ -350,8 +355,13 @@
     </message>
     <message>
         <location filename="../views/settings/settings.ui" line="344"/>
-        <source>Offline result file</source>
-        <translation>Offline eredményfájl</translation>
+        <source>Every read is written to this file in both modes, one file per day: &lt;name&gt;-YYYY-MM-DD.csv</source>
+        <translation>Minden leolvasás mindkét módban ide íródik, naponta külön fájlba: &lt;név&gt;-ÉÉÉÉ-HH-NN.csv</translation>
+    </message>
+    <message>
+        <location filename="../views/settings/settings.ui" line="347"/>
+        <source>Result file (daily: &lt;name&gt;-YYYY-MM-DD.csv)</source>
+        <translation>Eredményfájl (napi: &lt;név&gt;-ÉÉÉÉ-HH-NN.csv)</translation>
     </message>
     <message>
         <location filename="../views/settings/settings.ui" line="373"/>

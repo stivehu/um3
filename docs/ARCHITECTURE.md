@@ -99,11 +99,19 @@ visszaadja a szülő ablakot.
   - `scanrfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
     dolgozza fel a GUI szálon (`__reading_rfid` flag, `closeEvent` megvárja a
-    workert, lásd Buktatók 10.) → `EntrypickupModel.create_entry_timestamp_from_rfid()`
-  - offline módban (`get_result_send_mode()`) a hálózati hívás helyett
-    `saveOffline(rfid)` → `OfflineResultModel.append()`: a mezőkben chip +
-    időbélyeg (rajtszám/név üres), státuszsoron a fájl és az ablakban mentett
-    sorok száma; írási hibánál piros státusz, a timer fut tovább. Az ablak- és
+    workert, lásd Buktatók 10.)
+  - minden olvasás mindkét módban *előbb* `saveToFile(rfid)` →
+    `OfflineResultModel.append()` (a fájl napló/biztonsági másolat is, nem csak
+    offline mód); írási hibánál piros státusz, a timer fut tovább
+  - online módban utána `sendOnline(rfid, row)` →
+    `EntrypickupModel.create_entry_timestamp_from_rfid(rfid, event_uuid)` a
+    fájlba írt sor `event_uuid`-jával (fájlhibánál `None`, a régi működés), így
+    a fájl későbbi feltöltése nem duplikál. `None` válasz (timeout, kapcsolat,
+    5xx) → sárga státusz és a sikertelen beküldések száma; automatikus
+    újraküldés nincs, a pótlás a fájl feltöltése a timelaps-on
+  - offline módban nincs hálózati hívás: a mezőkben chip +
+    időbélyeg (rajtszám/név üres), státuszsoron a napi fájl és az ablakban mentett
+    sorok száma. Az ablak- és
     a csoportcím jelzi az offline módot és `TimeClient.last_synced_at`-et
     (vagy hogy az óra nincs szinkronizálva). A `rfidLabel`/`rfidLineEdit`
     online módban rejtett
@@ -145,8 +153,9 @@ visszaadja a szülő ablakot.
   írja lemezre
   - `get/set_result_send_mode()` — eredménybeküldés módja:
     `RESULT_SEND_MODE_ONLINE` (alap) / `RESULT_SEND_MODE_OFFLINE`
-  - `get/set_offline_result_file()` — offline módban ide íródnak a
-    leolvasások (alap: `DEFAULT_OFFLINE_RESULT_FILE`, az `um.conf` mellett)
+  - `get/set_offline_result_file()` — mindkét módban ide íródnak a
+    leolvasások, napi fájlra bontva (alap: `DEFAULT_OFFLINE_RESULT_FILE`, az
+    `um.conf` mellett; ld. `OfflineResultModel.daily_file_name()`)
 - `RemoteApiModel` — HTTP kliens mindkét szerverhez
   - `sendAjaxRequest(self, link, mode='get', params=None)` — az egyetlen tényleges
     hívó; minden más `get_*_link()`/`get_*_url()` metódus csak URL-t épít
@@ -170,7 +179,9 @@ visszaadja a szülő ablakot.
   referenciaadat modellek; mindhárom szerver-hívással inicializálódik a
   konstruktorban (lásd Buktatók)
 - `OfflineResultModel(file_name)` — Qt-mentes; `append(rfid, timestamp) -> dict`
-  `uuid4` `event_uuid`-dal egy CSV sort fűz a fájlhoz (`FIELDNAMES`:
+  `uuid4` `event_uuid`-dal egy CSV sort fűz a leolvasás napjának fájljához
+  (`daily_file_name(timestamp)`: `<név>-YYYY-MM-DD<kiterjesztés>`, kiterjesztés
+  nélkül `.csv`, hogy egy régi verseny sorai ne kerüljenek új verseny DB-jébe) (`FIELDNAMES`:
   `event_uuid,rfid,timestamp`, `TIMESTAMP_FORMAT` helyi idő mikroszekundummal),
   fejléc csak új/üres fájlnál, soronként `flush` + `os.fsync`; a fájlt a
   timelaps „Offline eredmény feltöltése” dolgozza fel (`ON CONFLICT (event_uuid)

@@ -12,8 +12,8 @@ class EntrypickupModel(object):
         self.error = self.__remoteApi.error
         return result
 
-    def create_entry_timestamp_from_rfid(self, rfid):
-        result = self.__remoteApi.sendAjaxRequest(self.__remoteApi.create_entry_timestamp_from_rfid(rfid))
+    def create_entry_timestamp_from_rfid(self, rfid, event_uuid=None):
+        result = self.__remoteApi.sendAjaxRequest(self.__remoteApi.create_entry_timestamp_from_rfid(rfid, event_uuid))
         self.error = self.__remoteApi.error
         return result
 

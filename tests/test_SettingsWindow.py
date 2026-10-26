@@ -25,6 +25,14 @@ def test_result_send_defaults_shown(qtbot):
     assert window.ui.offlineResultFileLineEdit.text() == 'offline-results.csv'
 
 
+def test_result_file_editable_in_online_mode(qtbot):
+    window = SettingsWindow()
+    assert window.ui.onlineResultSendModeRadioButton.isChecked()
+    assert window.ui.offlineResultFileLineEdit.isEnabled()
+    assert window.ui.offlineResultFileBrowsePushButton.isEnabled()
+    assert 'YYYY-MM-DD' in window.ui.offlineResultFileLabel.text()
+
+
 def test_saved_offline_settings_shown(qtbot):
     SettingsModel() \
         .set_result_send_mode(SettingsModel.RESULT_SEND_MODE_OFFLINE) \

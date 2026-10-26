@@ -340,8 +340,11 @@
           <pointsize>18</pointsize>
          </font>
         </property>
+        <property name="toolTip">
+         <string>Every read is written to this file in both modes, one file per day: &lt;name&gt;-YYYY-MM-DD.csv</string>
+        </property>
         <property name="text">
-         <string>Offline result file</string>
+         <string>Result file (daily: &lt;name&gt;-YYYY-MM-DD.csv)</string>
         </property>
        </widget>
       </item>
@@ -349,6 +352,9 @@
        <layout class="QHBoxLayout" name="horizontalLayoutOfflineResultFile">
         <item>
          <widget class="QLineEdit" name="offlineResultFileLineEdit">
+          <property name="toolTip">
+           <string>Every read is written to this file in both modes, one file per day: &lt;name&gt;-YYYY-MM-DD.csv</string>
+          </property>
           <property name="sizePolicy">
            <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
             <horstretch>0</horstretch>

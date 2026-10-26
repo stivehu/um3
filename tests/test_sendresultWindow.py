@@ -109,6 +109,16 @@ def test_close_event_while_read_in_flight_does_not_crash(qtbot, mocker):
     widget.sendresultWindow.close()
 
 
+def daily_file(offline_file):
+    # a fájlnév napi: <név>-YYYY-MM-DD.csv
+    return offline_file.with_name("{}-{}{}".format(offline_file.stem, datetime.date.today().isoformat(),
+                                                   offline_file.suffix))
+
+
+def file_rows(offline_file):
+    return [line.split(',') for line in daily_file(offline_file).read_text().splitlines()[1:]]
+
+
 def open_offline_window(qtbot, mocker, offline_file):
     mocker.patch('src.controller.SendresultWindow.SettingsModel.get_result_send_mode',
                  return_value=SettingsModel.RESULT_SEND_MODE_OFFLINE)
@@ -130,12 +140,12 @@ def test_offline_mode_writes_file_without_network_call(qtbot, mocker, tmp_path):
     qtbot.waitUntil(lambda: widget.sendresultWindow.ui.rfidLineEdit.text() == "ABCDEF", timeout=2000)
 
     create_mock.assert_not_called()
-    lines = offline_file.read_text().splitlines()
+    lines = daily_file(offline_file).read_text().splitlines()
     assert lines[0] == 'event_uuid,rfid,timestamp'
     assert lines[1].split(',')[1] == 'ABCDEF'
     assert widget.sendresultWindow.ui.timestampLineEdit.text() == lines[1].split(',')[2]
     all_field_is_empty(widget)
-    assert str(offline_file) in widget.sendresultWindow.ui.statusBar.text()
+    assert str(daily_file(offline_file)) in widget.sendresultWindow.ui.statusBar.text()
     assert '(1 rows)' in widget.sendresultWindow.ui.statusBar.text()
 
 
@@ -162,29 +172,98 @@ def test_offline_mode_write_error_shows_red_status_and_timer_keeps_running(qtbot
     widget.sendresultWindow.timer.start(60000)
 
     widget.sendresultWindow.scanrfid()
-    qtbot.waitUntil(lambda: 'Offline save failed' in widget.sendresultWindow.ui.statusBar.text(), timeout=2000)
+    qtbot.waitUntil(lambda: 'Saving to file failed' in widget.sendresultWindow.ui.statusBar.text(), timeout=2000)
 
     assert 'red' in widget.sendresultWindow.ui.statusBar.styleSheet()
     assert widget.sendresultWindow.timer.isActive()
 
 
-def test_online_mode_unchanged(qtbot, mocker, tmp_path):
-    offline_file = tmp_path / 'offline-results.csv'
+def open_online_window(qtbot, mocker, offline_file):
     mocker.patch('src.controller.SendresultWindow.SettingsModel.get_result_send_mode',
                  return_value=SettingsModel.RESULT_SEND_MODE_ONLINE)
     mocker.patch('src.controller.SendresultWindow.SettingsModel.get_offline_result_file',
                  return_value=str(offline_file))
-    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', return_value="ABCDEF")
-    create_mock = mocker.patch('src.controller.SendresultWindow.EntrypickupModel.create_entry_timestamp_from_rfid',
-                               return_value=entry_with_timestamp)
     widget = ApplicationWindow()
     qtbot.mouseClick(widget.ui.sendresultPushButton, QtCore.Qt.MouseButton.LeftButton)
     widget.sendresultWindow.timer.stop()
+    return widget
+
+
+def test_online_mode_sends_and_writes_file_with_same_uuid(qtbot, mocker, tmp_path):
+    offline_file = tmp_path / 'offline-results.csv'
+    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', return_value="ABCDEF")
+    create_mock = mocker.patch('src.controller.SendresultWindow.EntrypickupModel.create_entry_timestamp_from_rfid',
+                               return_value=entry_with_timestamp)
+    widget = open_online_window(qtbot, mocker, offline_file)
 
     widget.sendresultWindow.scanrfid()
     qtbot.waitUntil(lambda: widget.sendresultWindow.ui.startnumLineEdit.text() == "100", timeout=2000)
 
-    create_mock.assert_called_once_with("ABCDEF")
-    assert not offline_file.exists()
+    rows = file_rows(offline_file)
+    assert len(rows) == 1
+    assert rows[0][1] == 'ABCDEF'
+    create_mock.assert_called_once_with("ABCDEF", rows[0][0])
     assert widget.sendresultWindow.ui.rfidLineEdit.isHidden()
     assert 'OFFLINE' not in widget.sendresultWindow.ui.resultGroupBox.title()
+
+
+def test_online_mode_writes_file_before_network_call(qtbot, mocker, tmp_path):
+    offline_file = tmp_path / 'offline-results.csv'
+    sent_uuids_already_in_file = []
+
+    def create_entry_timestamp(rfid, event_uuid):
+        sent_uuids_already_in_file.append(event_uuid in [row[0] for row in file_rows(offline_file)])
+        return entry_with_timestamp
+
+    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', return_value="ABCDEF")
+    mocker.patch('src.controller.SendresultWindow.EntrypickupModel.create_entry_timestamp_from_rfid',
+                 side_effect=create_entry_timestamp)
+    widget = open_online_window(qtbot, mocker, offline_file)
+
+    widget.sendresultWindow.scanrfid()
+    qtbot.waitUntil(lambda: widget.sendresultWindow.ui.startnumLineEdit.text() == "100", timeout=2000)
+
+    assert sent_uuids_already_in_file == [True]
+
+
+def test_online_mode_network_error_keeps_row_in_file_and_shows_warning(qtbot, mocker, tmp_path):
+    offline_file = tmp_path / 'offline-results.csv'
+    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', return_value="ABCDEF")
+    mocker.patch('src.controller.SendresultWindow.EntrypickupModel.create_entry_timestamp_from_rfid',
+                 return_value=None)
+    widget = open_online_window(qtbot, mocker, offline_file)
+    widget.sendresultWindow.timer.start(60000)
+
+    widget.sendresultWindow.scanrfid()
+    qtbot.waitUntil(lambda: 'Server not reachable' in widget.sendresultWindow.ui.statusBar.text(), timeout=2000)
+
+    assert '(1 failed)' in widget.sendresultWindow.ui.statusBar.text()
+    assert '#b58900' in widget.sendresultWindow.ui.statusBar.styleSheet()
+    assert [row[1] for row in file_rows(offline_file)] == ['ABCDEF']
+    assert widget.sendresultWindow.timer.isActive()
+
+
+def test_online_mode_counts_failed_sends(qtbot, mocker, tmp_path):
+    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', return_value="ABCDEF")
+    mocker.patch('src.controller.SendresultWindow.EntrypickupModel.create_entry_timestamp_from_rfid',
+                 return_value=None)
+    widget = open_online_window(qtbot, mocker, tmp_path / 'offline-results.csv')
+
+    widget.sendresultWindow.scanrfid()
+    qtbot.waitUntil(lambda: '(1 failed)' in widget.sendresultWindow.ui.statusBar.text(), timeout=2000)
+    widget.sendresultWindow.scanrfid()
+    qtbot.waitUntil(lambda: '(2 failed)' in widget.sendresultWindow.ui.statusBar.text(), timeout=2000)
+
+
+def test_online_mode_file_error_still_sends_to_server(qtbot, mocker, tmp_path):
+    mocker.patch('src.chafonrfid.Chafonrfid.Chafonrfid.get_tid', return_value="ABCDEF")
+    create_mock = mocker.patch('src.controller.SendresultWindow.EntrypickupModel.create_entry_timestamp_from_rfid',
+                               return_value=entry_with_timestamp)
+    widget = open_online_window(qtbot, mocker, tmp_path / 'missing-dir' / 'offline-results.csv')
+
+    widget.sendresultWindow.scanrfid()
+    qtbot.waitUntil(lambda: widget.sendresultWindow.ui.startnumLineEdit.text() == "100", timeout=2000)
+
+    create_mock.assert_called_once_with("ABCDEF", None)
+    assert 'Saving to file failed' in widget.sendresultWindow.ui.statusBar.text()
+    assert 'red' in widget.sendresultWindow.ui.statusBar.styleSheet()
