@@ -1,9 +1,15 @@
+from urllib.parse import urlencode
+
 import requests
 from requests.exceptions import ConnectionError
 
 from src.models.SettingsModel import SettingsModel
 from bs4 import BeautifulSoup
 import json
+
+# a nevezési oldal (akár interneten) lassabb lehet, de nem válaszoló szerver ne fagyassza le a pultot
+LOGIN_TIMEOUT_SECONDS = 5
+NO_CSRF_TOKEN_ERROR = "No CSRF token on the login page"
 
 
 class RemoteApiModel(object):
@@ -17,30 +23,31 @@ class RemoteApiModel(object):
 
     def get_update_pickeding_url(self, rfid, upordown):
         if upordown == "up" or upordown == "down":
-            return "http://{server}/api/entry/update-by-rfid?rfid={rfid}&state={upordown}".format(server=self.__server,
-                                                                                                  rfid=rfid,
-                                                                                                  upordown=upordown)
+            return "http://{server}/api/entry/update-by-rfid?{query}".format(
+                server=self.__server, query=urlencode({'rfid': rfid, 'state': upordown}))
         return None
 
     def list_in_thebox_link(self):
         return "http://{server}/api/entry/listinthebox".format(server=self.__server)
 
     def setinthebox_link(self, mode, id):
-        return "http://{server}/api/entry/setinthebox?mode={mode}&id={id}".format(server=self.__server, mode=mode,
-                                                                                  id=id)
+        return "http://{server}/api/entry/setinthebox?{query}".format(server=self.__server,
+                                                                      query=urlencode({'mode': mode, 'id': id}))
 
     def idisexist_link(self, mode, id):
-        return "http://{server}/api/entry/idisexist?mode={mode}&id={id}".format(server=self.__server, mode=mode, id=id)
+        return "http://{server}/api/entry/idisexist?{query}".format(server=self.__server,
+                                                                    query=urlencode({'mode': mode, 'id': id}))
 
     def get_entry_from_rfid(self, rfid):
-        return "http://{server}/api/entry/view-by-rfid?rfid={rfid}".format(server=self.__server, rfid=rfid)
+        return "http://{server}/api/entry/view-by-rfid?{query}".format(server=self.__server,
+                                                                       query=urlencode({'rfid': rfid}))
 
     def create_entry_timestamp_from_rfid(self, rfid, event_uuid=None):
-        link = "http://{server}/api/entry/create-timestamp-from-rfid?rfid={rfid}".format(server=self.__server,
-                                                                                         rfid=rfid)
-        if event_uuid is None:
-            return link
-        return "{link}&event_uuid={event_uuid}".format(link=link, event_uuid=event_uuid)
+        query = {'rfid': rfid}
+        if event_uuid is not None:
+            query['event_uuid'] = event_uuid
+        return "http://{server}/api/entry/create-timestamp-from-rfid?{query}".format(server=self.__server,
+                                                                                     query=urlencode(query))
 
     def get_distance_link(self):
         return "http://{server}/api/distance/index".format(server=self.__server)
@@ -58,31 +65,47 @@ class RemoteApiModel(object):
         return "http://{server}/entry/result".format(server=self.__server)
 
     def get_scoreboard_url(self, rfid):
-        return "http://{server}/entry/scoreboard?rfid={rfid}".format(server=self.__server, rfid=rfid)
+        return "http://{server}/entry/scoreboard?{query}".format(server=self.__server, query=urlencode({'rfid': rfid}))
 
     def get_entry_from_startnum(self, startnum):
-        return "{server}/api/entry/view-from-startnum?startnum={startnum}".format(
+        return "{server}/api/entry/view-from-startnum?{query}".format(
             server=self.__settings.get_entry_site_url(),
-            startnum=startnum)
+            query=urlencode({'startnum': startnum}))
 
     def get_login_url(self):
         return "{server}/myuser/login".format(server=self.__settings.get_entry_site_url())
 
     def get_update_rfid_from_startnum(self, startnum, rfid):
-        return "{server}/api/entry/update-rfid-from-startnum?startnum={startnum}&rfid={rfid}" \
-            .format(server=self.__settings.get_entry_site_url(), startnum=startnum, rfid=rfid)
+        return "{server}/api/entry/update-rfid-from-startnum?{query}" \
+            .format(server=self.__settings.get_entry_site_url(), query=urlencode({'startnum': startnum, 'rfid': rfid}))
 
     def get_logged_in_url(self):
         return "{server}/user/admin/index".format(server=self.__settings.get_entry_site_url())
 
     def login(self, login):
-        response = self.__session.get(self.get_login_url())
+        try:
+            return self.__login(login)
+        except IOError:
+            self.error = "IO error"
+            self.status_code = 0
+            return False
+
+    def __login(self, login):
+        response = self.__session.get(self.get_login_url(), timeout=LOGIN_TIMEOUT_SECONDS)
         if response.status_code == 200:
             signin = BeautifulSoup(response._content, 'html.parser')
-            login['_csrf'] = signin.find('meta', attrs={'name': 'csrf-token'})['content']
+            csrf_meta = signin.find('meta', attrs={'name': 'csrf-token'})
+            csrf_token = csrf_meta.get('content') if csrf_meta is not None else None
+            # pl. elgépelt cím vagy karbantartási oldal
+            if not csrf_token:
+                self.error = NO_CSRF_TOKEN_ERROR
+                self.status_code = response.status_code
+                return False
+            login['_csrf'] = csrf_token
             login['ajax'] = 'login-form'
-            self.__session.post(self.get_login_url(), data=login)
-            response = self.__session.get(self.get_logged_in_url(), allow_redirects=False)
+            self.__session.post(self.get_login_url(), data=login, timeout=LOGIN_TIMEOUT_SECONDS)
+            response = self.__session.get(self.get_logged_in_url(), allow_redirects=False,
+                                          timeout=LOGIN_TIMEOUT_SECONDS)
             if response.status_code == 200:
                 return True
             else:

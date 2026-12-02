@@ -105,3 +105,15 @@ def test_time_sync_uses_server_address_just_set_in_settings(main_window, system_
 
     assert status_message(main_window).startswith('Kapott idő:')
     assert len(system_clock) == 1
+
+
+@pytest.mark.parametrize('server_time', ['inf', 'nan'])
+def test_invalid_time_from_server_is_rejected(main_window, system_clock, time_server, click, server_time):
+    # a 99-es porton bárki válaszolhat a hálózaton: a hibás válasz ne állítsa le a pultot
+    time_server.server_time = server_time
+
+    click(main_window.ui.timesyncPushButton)
+
+    assert status_message(main_window) == 'Invalid answer from the time server'
+    assert system_clock == []
+    assert TimeClient.last_synced_at is None

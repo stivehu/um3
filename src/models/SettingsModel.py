@@ -1,5 +1,10 @@
+import os
 import sys
 from configparser import ConfigParser
+
+CONFIG_FILE = 'um.conf'
+# a nevezési oldal jelszava is benne lehet: más felhasználó ne olvashassa
+CONFIG_FILE_MODE = 0o600
 
 
 class SettingsModel(object):
@@ -24,10 +29,18 @@ class SettingsModel(object):
             "ResultSendMode": self.RESULT_SEND_MODE_ONLINE,
             "OfflineResultFile": self.DEFAULT_OFFLINE_RESULT_FILE
         }
-        self.__config.read("um.conf")
+        self.__config.read(CONFIG_FILE)
 
     def save_config(self):
-        with open('um.conf', 'w') as configfile:
+        # a meglévő fájl jogát a csonkolás és a jelszó kiírása előtt szűkítjük, az újat eleve így hozzuk létre
+        if os.path.exists(CONFIG_FILE):
+            try:
+                os.chmod(CONFIG_FILE, CONFIG_FILE_MODE)
+            except OSError:
+                # pl. FAT fájlrendszer vagy más felhasználó fájlja: a mentés ettől még sikerüljön
+                pass
+        fd = os.open(CONFIG_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, CONFIG_FILE_MODE)
+        with os.fdopen(fd, 'w') as configfile:
             self.__config.write(configfile)
 
     def get_default_com_port(self, base=True):

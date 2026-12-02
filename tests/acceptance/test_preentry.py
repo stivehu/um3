@@ -1,9 +1,19 @@
+import os
+import stat
+import sys
+from time import monotonic
+
+import pytest
 from PyQt6.QtGui import QColor, QPalette
 
 from tests.acceptance.conftest import CHIP_ANNA, CHIP_NEW, PASSWORD, USERNAME, WAIT_AFTER_READ_MS
+from tests.acceptance.fake_server import STALLED_SERVER_HOLD_SECONDS
 
 LOGGED_IN_COLOR = QColor(0, 255, 0)
 LOGIN_REQUIRED_COLOR = QColor(255, 0, 0)
+VIEW_FROM_STARTNUM_PATH = '/api/entry/view-from-startnum'
+MAINTENANCE_PAGE = '<html><head><title>Karbantartás</title></head><body>Karbantartás</body></html>'
+GROUP_AND_OTHER_PERMISSIONS = 0o077
 
 
 def open_preentry(main_window, click):
@@ -251,3 +261,56 @@ def test_closed_window_stops_polling_reader(main_window, rfid_reader, qtbot, cli
     qtbot.wait(WAIT_AFTER_READ_MS * 3)
 
     assert rfid_reader.open_count == reads_at_close
+
+
+def test_unreachable_entry_site_with_stored_credentials_is_marked_red(main_window, race_server, um_conf, click):
+    # az automatikus bejelentkezés az ablak megnyitásakor fut: a hálózati hiba ne állítsa le a pultot
+    um_conf.set(entrysiteusername=USERNAME, entrysitepassword=PASSWORD)
+    race_server.down = True
+
+    window = open_preentry(main_window, click)
+
+    assert window.isVisible()
+    assert login_button_color(window) == LOGIN_REQUIRED_COLOR
+
+
+def test_entry_site_without_login_form_is_marked_red(main_window, race_server, qtbot, click):
+    # pl. elgépelt cím vagy karbantartási oldal: a válaszban nincs CSRF token
+    race_server.login_page = MAINTENANCE_PAGE
+    window = open_preentry(main_window, click)
+
+    login(window, qtbot, click)
+
+    assert login_button_color(window) == LOGIN_REQUIRED_COLOR
+
+
+def test_not_answering_entry_site_does_not_freeze_the_desk(main_window, race_server, qtbot, click):
+    window = open_preentry(main_window, click)
+    race_server.stalled = True
+
+    started = monotonic()
+    login(window, qtbot, click)
+
+    assert monotonic() - started < STALLED_SERVER_HOLD_SECONDS
+    assert login_button_color(window) == LOGIN_REQUIRED_COLOR
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='POSIX fájljogosultság')
+def test_stored_password_is_not_readable_by_other_users(main_window, um_conf, qtbot, click):
+    window = open_preentry(main_window, click)
+    window.ui.storePasswordcheckBox.setChecked(True)
+
+    login(window, qtbot, click)
+
+    assert stat.S_IMODE(os.stat(um_conf.path).st_mode) & GROUP_AND_OTHER_PERMISSIONS == 0
+
+
+def test_typed_startnum_is_sent_as_one_value(main_window, race_server, qtbot, click):
+    # a beírt '&' ne nyisson új paramétert: a Yii az utolsó azonos nevűt veszi, így egy másik nevező töltődne be
+    window = open_preentry(main_window, click)
+    login(window, qtbot, click)
+
+    read_startnum(window, qtbot, click, '201&startnum=203')
+
+    assert race_server.requests_to(VIEW_FROM_STARTNUM_PATH)[-1]['query'] == {'startnum': '201&startnum=203'}
+    assert window.ui.lastnamelineEdit.text() == ''

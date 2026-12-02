@@ -169,7 +169,8 @@ visszaadja a szülő ablakot.
 - `SettingsModel` — `um.conf` wrapper `ConfigParser(interpolation=None)`-nel
   (a jelszóban/URL-ben lehet `%`); `get_*`/`set_*`
   getter/setter párok, a setterek `self`-et adnak vissza (fluent), `save_config()`
-  írja lemezre
+  írja lemezre 0600 joggal (a nevezési oldal jelszava is benne lehet; a meglévő
+  fájl jogát a csonkolás előtt szűkíti, ha ez nem megy, attól még ment)
   - `get/set_result_send_mode()` — eredménybeküldés módja:
     `RESULT_SEND_MODE_ONLINE` (alap) / `RESULT_SEND_MODE_OFFLINE`
   - `get/set_offline_result_file()` — mindkét módban ide íródnak a
@@ -179,7 +180,12 @@ visszaadja a szülő ablakot.
   - `sendAjaxRequest(self, link, mode='get', params=None)` — az egyetlen tényleges
     hívó; minden más `get_*_link()`/`get_*_url()` metódus csak URL-t épít
   - `login(self, login: dict) -> bool` — CSRF token scrape (BeautifulSoup) +
-    session cookie a nevezesV2 oldalhoz
+    session cookie a nevezesV2 oldalhoz; kérésenként `LOGIN_TIMEOUT_SECONDS`
+    timeout, hálózati hibánál (`IOError`) és CSRF token nélküli oldalnál
+    (`NO_CSRF_TOKEN_ERROR`) `False`-t ad kivétel helyett
+  - a link-építők a query stringet `urlencode`-dal állítják össze: a beírt
+    rajtszámban lévő `&`/`#` ne nyisson új paramétert (a Yii az utolsó azonos
+    nevűt veszi)
 - `EntryModel` (fájl: `EnrtyModel.py`, elgépelt) — `create_new_entry`,
   `read_entry_from_startnum`, `update_rfid_from_startnum`, `loginSite`,
   `setinthebox`, `get_error_messages()` — mind `RemoteApiModel`-re épül
@@ -230,7 +236,8 @@ Saját beágyazott git repóval rendelkezik, lásd Buktatók.
   folyamat élettartamáig, a `SendresultWindow` offline módban mutatja).
   A GUI szálon fut, ezért `CONNECTION_TIMEOUT_SECONDS` timeouttal; minden
   hálózati hiba (elgépelt cím, nem elérhető hálózat, timeout) és a válasz
-  nélküli bontás `self.error`-ba kerül, nem dob kivételt (egy slotból kiszálló
+  nélküli bontás, valamint a nem véges időválasz (`inf`/`nan`) `self.error`-ba
+  kerül, nem dob kivételt (egy slotból kiszálló
   kivétel a PyQt6-ban az egész alkalmazást leállítja)
 - `TimeServer.run(self)` — egyszerű echo-szerver: visszaküldi a saját idejét a
   kliens időbélyegével együtt

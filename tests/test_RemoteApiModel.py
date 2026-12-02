@@ -3,7 +3,9 @@ import json
 import pytest, pytest_mock
 
 import src.models.SettingsModel
-from src.models.RemoteApiModel import RemoteApiModel
+import requests
+
+from src.models.RemoteApiModel import LOGIN_TIMEOUT_SECONDS, NO_CSRF_TOKEN_ERROR, RemoteApiModel
 from src.models.SettingsModel import SettingsModel
 
 
@@ -134,7 +136,8 @@ def test_login_success_posts_csrf_token(mocker):
 
     assert remoteApiModel.login({'login-form[login]': 'u'}) is True
     post.assert_called_once_with('http://entry/myuser/login',
-                                 data={'login-form[login]': 'u', '_csrf': 'tok123', 'ajax': 'login-form'})
+                                 data={'login-form[login]': 'u', '_csrf': 'tok123', 'ajax': 'login-form'},
+                                 timeout=LOGIN_TIMEOUT_SECONDS)
 
 
 def test_login_rejected_sets_error(mocker):
@@ -159,6 +162,31 @@ def test_login_page_unavailable_sets_error(mocker):
     assert remoteApiModel.login({}) is False
     assert remoteApiModel.error == 'Service Unavailable'
     assert remoteApiModel.status_code == 503
+
+
+def test_login_network_error_returns_false(mocker):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_entry_site_url', return_value="http://entry")
+    remoteApiModel = RemoteApiModel()
+    mocker.patch.object(remoteApiModel._RemoteApiModel__session, 'get',
+                        side_effect=requests.exceptions.ConnectTimeout())
+
+    assert remoteApiModel.login({}) is False
+    assert remoteApiModel.error == 'IO error'
+    assert remoteApiModel.status_code == 0
+
+
+@pytest.mark.parametrize('page', [b'<html><body>Karbantartas</body></html>',
+                                  b'<html><head><meta name="csrf-token"></head></html>'])
+def test_login_page_without_csrf_token_returns_false(mocker, page):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_entry_site_url', return_value="http://entry")
+    remoteApiModel = RemoteApiModel()
+    session = remoteApiModel._RemoteApiModel__session
+    mocker.patch.object(session, 'get', return_value=_response(mocker, 200, page))
+    post = mocker.patch.object(session, 'post')
+
+    assert remoteApiModel.login({}) is False
+    assert remoteApiModel.error == NO_CSRF_TOKEN_ERROR
+    post.assert_not_called()
 
 
 @pytest.mark.parametrize("mode", ['put', 'post'])

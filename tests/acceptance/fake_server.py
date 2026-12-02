@@ -16,6 +16,8 @@ NOT_EXISTS_ENTRY = 'Not exists entry'
 RESULT_PAGE_TITLE = 'Eredmények'
 SCOREBOARD_PAGE_TITLE = 'Eredmény: %s %s'
 TIME_SERVER_HOLD_SECONDS = 6
+# a lefagyott szerver ennyi ideig tartja nyitva a kapcsolatot válasz nélkül (vagy a szerver leállításáig)
+STALLED_SERVER_HOLD_SECONDS = 10
 PICKED_UP_STATE = 'Kiadva'
 NOT_PICKED_UP_STATE = 'Még nem vette fel'
 
@@ -50,6 +52,10 @@ class FakeRaceServer:
         self.requests = []
         # True: a szerver fogadja a kapcsolatot, de válasz nélkül bontja (leállt backend, szakadt hálózat)
         self.down = False
+        # True: a szerver fogadja a kérést, de nem válaszol (lefagyott backend)
+        self.stalled = False
+        self.login_page = LOGIN_PAGE
+        self.__release = threading.Event()
         self.__lock = threading.Lock()
         self.__httpd = ThreadingHTTPServer(('127.0.0.1', 0), self.__handler_class())
         self.__thread = threading.Thread(target=self.__httpd.serve_forever, daemon=True)
@@ -63,6 +69,7 @@ class FakeRaceServer:
         self.__thread.start()
 
     def stop(self):
+        self.__release.set()
         self.__httpd.shutdown()
         self.__httpd.server_close()
 
@@ -101,7 +108,9 @@ class FakeRaceServer:
                 path = '/' + '/'.join(part for part in url.path.split('/') if part)
                 query = {key: values[0] for key, values in parse_qs(url.query).items()}
                 server._FakeRaceServer__record(method, path, query, form)
-                if server.down:
+                if server.stalled:
+                    server._FakeRaceServer__release.wait(STALLED_SERVER_HOLD_SECONDS)
+                if server.down or server.stalled:
                     self.close_connection = True
                     return
                 route = ROUTES.get((method, path))
@@ -279,14 +288,14 @@ def scoreboard_page(server, handler, query, form):
 
 
 def login_page(server, handler, query, form):
-    handler.send_body(200, LOGIN_PAGE, 'text/html; charset=UTF-8')
+    handler.send_body(200, server.login_page, 'text/html; charset=UTF-8')
 
 
 def login(server, handler, query, form):
     username = form.get('login-form[login]')
     valid = form.get('_csrf') == CSRF_TOKEN and server.users.get(username) == form.get('login-form[password]')
     if not valid:
-        handler.send_body(200, LOGIN_PAGE, 'text/html; charset=UTF-8')
+        handler.send_body(200, server.login_page, 'text/html; charset=UTF-8')
         return
     handler.send_empty(302, {'Location': '/', 'Set-Cookie': '%s=%s; Path=/' % (SESSION_COOKIE_NAME,
                                                                              SESSION_COOKIE_VALUE)})

@@ -89,3 +89,13 @@ def test_unreachable_server_is_reported(main_window, um_conf, click, wait_for_sc
     wait_for_scans()
 
     assert window.ui.statusBar.text() != ''
+
+
+def test_typed_startnum_is_sent_as_one_value(main_window, race_server, qtbot, click):
+    # a beírt '&' ne nyisson új paramétert: a Yii az utolsó azonos nevűt veszi, így más nevező kerülne a dobozba
+    window = open_in_the_box(main_window, click)
+
+    enter_startnum(window, qtbot, '102&id=101')
+
+    assert race_server.requests_to(ID_IS_EXIST_PATH)[-1]['query'] == {'mode': 'startnum', 'id': '102&id=101'}
+    assert race_server.requests_to(SET_IN_THE_BOX_PATH) == []
