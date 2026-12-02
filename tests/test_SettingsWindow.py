@@ -76,3 +76,31 @@ def test_browse_cancel_keeps_file(qtbot, mocker):
     window = SettingsWindow()
     qtbot.mouseClick(window.ui.offlineResultFileBrowsePushButton, QtCore.Qt.MouseButton.LeftButton)
     assert window.ui.offlineResultFileLineEdit.text() == 'offline-results.csv'
+
+
+HD_SCREEN_SMALLEST_USABLE_HEIGHT = 688
+
+
+def test_minimum_size_fits_hd_screen(qtbot):
+    window = SettingsWindow()
+
+    assert window.minimumSizeHint().height() <= HD_SCREEN_SMALLEST_USABLE_HEIGHT
+
+
+HD_SCREEN_SIZES = [(1366, 728), (1280, 688)]
+
+
+@pytest.mark.parametrize('width, height', HD_SCREEN_SIZES)
+def test_auto_resize_font_needs_no_horizontal_scroll_on_hd_screen(qtbot, mocker, width, height):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_auto_resize_window', return_value=True)
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_auto_maximize_opening_window', return_value=False)
+    window = SettingsWindow()
+    window.show()
+
+    window.resize(width, height)
+    window.resizeText(None)
+    window.layout().activate()
+
+    content_width = window.ui.settingsScrollAreaWidgetContents.minimumSizeHint().width()
+    scroll_bar_width = window.ui.settingsScrollArea.verticalScrollBar().sizeHint().width()
+    assert content_width <= window.ui.settingsScrollArea.width() - scroll_bar_width

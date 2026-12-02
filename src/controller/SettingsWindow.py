@@ -6,6 +6,8 @@ from src.views.settings.settings import Ui_Form
 
 
 class SettingsWindow(QDialog, ResizeFontMixin):
+    # A hosszú címkék miatt 40-es osztónál HD felbontáson vízszintesen görgetni kell.
+    FONT_RESIZE_DIVISOR = 56
     OFFLINE_RESULT_FILE_FILTER = "CSV (*.csv)"
 
     def __init__(self, parent=None):
@@ -79,7 +81,7 @@ class SettingsWindow(QDialog, ResizeFontMixin):
             self.showMaximized()
 
     def resizeText(self, event):
-        font = self._resizeFont()
+        font = self._resizeFont(divisor=self.FONT_RESIZE_DIVISOR)
         self.ui.serverIpLineEdit.setFont(font)
         self.ui.serverIpLabel.setFont(font)
         self.ui.chipcontrollIntervalLineEdit.setFont(font)

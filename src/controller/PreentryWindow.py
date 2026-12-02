@@ -31,6 +31,10 @@ if os.environ.get('UM3_DEBUG_RFID') and not _debug_logger.handlers:
 
 
 class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
+    # A navigációs sor széles: 40-es osztónál a betűméret gyorsabban nő, mint az
+    # ablak, így a minimális szélesség miatt végtelen nagyításba fut.
+    FONT_RESIZE_DIVISOR = 64
+
     def __init__(self, parent=None):
         super(PreentryWindow, self).__init__(parent)
         self.ui = Ui_PreentryForm()
@@ -248,7 +252,7 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             self.ui.label.resizeEvent = self.resizeText
 
     def resizeText(self, event):
-        font = self._resizeFont()
+        font = self._resizeFont(divisor=self.FONT_RESIZE_DIVISOR)
         for widgetTypes in self.__widget_dict.values():
             for widget in widgetTypes.values():
                 widget.setFont(font)

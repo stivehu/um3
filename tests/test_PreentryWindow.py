@@ -465,3 +465,21 @@ def test_debug_log_enabled_by_env_writes_file(qtbot, monkeypatch, tmp_path):
         debug_logger.setLevel(logging.NOTSET)
         debug_logger.propagate = True
         preentry_module.PreentryWindow = original_class
+
+
+HD_SCREEN_WIDTH = 1366
+HD_SCREEN_USABLE_HEIGHT = 728
+
+
+def test_auto_resize_font_fits_hd_screen(qtbot, mocker):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_auto_resize_window', return_value=True)
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_auto_maximize_opening_window', return_value=False)
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    widget.preentry.resize(HD_SCREEN_WIDTH, HD_SCREEN_USABLE_HEIGHT)
+    widget.preentry.resizeText(None)
+
+    minimum = widget.preentry.minimumSizeHint()
+    assert minimum.width() <= HD_SCREEN_WIDTH
+    assert minimum.height() <= HD_SCREEN_USABLE_HEIGHT
