@@ -111,3 +111,110 @@ def test_sendAjaxRequest_clears_previous_error_on_success(mocker):
     remoteApiModel.sendAjaxRequest('http://192.168.0.115/api/entry/view-from-rfid?rfid=ABCDEF', 'get')
 
     assert remoteApiModel.error == ''
+
+
+def _response(mocker, status_code, content=b'', reason='', json_body=None):
+    response = mocker.Mock()
+    response.status_code = status_code
+    response._content = content
+    response.reason = reason
+    response.json.return_value = json_body
+    return response
+
+
+LOGIN_PAGE = b'<html><head><meta name="csrf-token" content="tok123"></head></html>'
+
+
+def test_login_success_posts_csrf_token(mocker):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_entry_site_url', return_value="http://entry")
+    remoteApiModel = RemoteApiModel()
+    session = remoteApiModel._RemoteApiModel__session
+    mocker.patch.object(session, 'get', side_effect=[_response(mocker, 200, LOGIN_PAGE), _response(mocker, 200)])
+    post = mocker.patch.object(session, 'post')
+
+    assert remoteApiModel.login({'login-form[login]': 'u'}) is True
+    post.assert_called_once_with('http://entry/myuser/login',
+                                 data={'login-form[login]': 'u', '_csrf': 'tok123', 'ajax': 'login-form'})
+
+
+def test_login_rejected_sets_error(mocker):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_entry_site_url', return_value="http://entry")
+    remoteApiModel = RemoteApiModel()
+    session = remoteApiModel._RemoteApiModel__session
+    mocker.patch.object(session, 'get', side_effect=[_response(mocker, 200, LOGIN_PAGE),
+                                                     _response(mocker, 302, reason='Found')])
+    mocker.patch.object(session, 'post')
+
+    assert remoteApiModel.login({}) is False
+    assert remoteApiModel.error == 'Found'
+    assert remoteApiModel.status_code == 302
+
+
+def test_login_page_unavailable_sets_error(mocker):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_entry_site_url', return_value="http://entry")
+    remoteApiModel = RemoteApiModel()
+    mocker.patch.object(remoteApiModel._RemoteApiModel__session, 'get',
+                        return_value=_response(mocker, 503, reason='Service Unavailable'))
+
+    assert remoteApiModel.login({}) is False
+    assert remoteApiModel.error == 'Service Unavailable'
+    assert remoteApiModel.status_code == 503
+
+
+@pytest.mark.parametrize("mode", ['put', 'post'])
+def test_sendAjaxRequest_put_and_post(mocker, mode):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_server_ip', return_value="192.168.0.115")
+    remoteApiModel = RemoteApiModel()
+    send = mocker.patch.object(remoteApiModel._RemoteApiModel__session, mode,
+                               return_value=_response(mocker, 201, json_body={'id': 1}))
+
+    assert remoteApiModel.sendAjaxRequest('http://x/api', mode, {'a': 1}) == {'id': 1}
+    assert remoteApiModel.status_code == 201
+    send.assert_called_once()
+
+
+def test_sendAjaxRequest_error_message_from_body(mocker):
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_server_ip', return_value="192.168.0.115")
+    remoteApiModel = RemoteApiModel()
+    response = _response(mocker, 422)
+    response.text = '{"message": "Hibás rajtszám"}'
+    mocker.patch.object(remoteApiModel._RemoteApiModel__session, 'get', return_value=response)
+
+    assert remoteApiModel.sendAjaxRequest('http://x/api') is None
+    assert remoteApiModel.error == "Hibás rajtszám"
+    assert remoteApiModel.status_code == 422
+
+
+def test_sendAjaxRequest_empty_success_body_is_not_an_error(mocker):
+    remoteApiModel = RemoteApiModel()
+    response = _response(mocker, 200)
+    response.content = b''
+    response.json.side_effect = json.JSONDecodeError("Expecting value", "", 0)
+    mocker.patch.object(remoteApiModel._RemoteApiModel__session, 'get', return_value=response)
+
+    assert remoteApiModel.sendAjaxRequest('http://x/api/entry/update-by-rfid?rfid=A&state=up') is None
+    assert remoteApiModel.error == ''
+    assert remoteApiModel.status_code == 200
+
+
+def test_sendAjaxRequest_keeps_redirect_status_with_empty_body(mocker):
+    remoteApiModel = RemoteApiModel()
+    response = _response(mocker, 302)
+    response.text = ''
+    mocker.patch.object(remoteApiModel._RemoteApiModel__session, 'get', return_value=response)
+
+    assert remoteApiModel.sendAjaxRequest('http://x/api/entry/view-from-startnum?startnum=1') is None
+    assert remoteApiModel.error == ''
+    assert remoteApiModel.status_code == 302
+
+
+def test_sendAjaxRequest_joins_validation_error_messages(mocker):
+    remoteApiModel = RemoteApiModel()
+    response = _response(mocker, 422)
+    response.text = json.dumps([{'field': 'startnum', 'message': 'Startnum "101" has already been taken.'},
+                                {'field': 'rfid', 'message': 'Rfid "ABC" has already been taken.'}])
+    mocker.patch.object(remoteApiModel._RemoteApiModel__session, 'post', return_value=response)
+
+    assert remoteApiModel.sendAjaxRequest('http://x/api/entry/create', 'post', {}) is None
+    assert remoteApiModel.error == 'Startnum "101" has already been taken.\nRfid "ABC" has already been taken.'
+    assert remoteApiModel.status_code == 422

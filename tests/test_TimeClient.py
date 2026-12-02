@@ -1,10 +1,11 @@
 import base64
 import datetime
 import re
+import socket
 
 import pytest
 
-from src.Timesync.src.TimeClient import TimeClient
+from src.Timesync.src.TimeClient import CONNECTION_TIMEOUT_SECONDS, TimeClient
 
 
 def _decode_powershell_command(command):
@@ -81,3 +82,45 @@ def test_run_keeps_last_synced_at_on_connection_refused(mocker):
 
     assert TimeClient.last_synced_at is None
     assert client.error == "Connection Refused Error"
+
+
+@pytest.mark.parametrize('error', [socket.gaierror(-2, 'Name or service not known'), TimeoutError('timed out'),
+                                   OSError(101, 'Network is unreachable')])
+def test_run_reports_connection_errors(mocker, error):
+    mocker.patch.object(TimeClient, 'last_synced_at', None)
+    client = TimeClient()
+    fake_socket = mocker.Mock()
+    fake_socket.connect.side_effect = error
+    mocker.patch('src.Timesync.src.TimeClient.socket.socket', return_value=fake_socket)
+
+    client.run()
+
+    assert TimeClient.last_synced_at is None
+    assert client.error == "Connection error: %s" % error
+
+
+def test_run_sets_connection_timeout(mocker):
+    client = TimeClient()
+    fake_socket = mocker.Mock()
+    fake_socket.recv.return_value = b'1000.3 1000.0'
+    mocker.patch('src.Timesync.src.TimeClient.socket.socket', return_value=fake_socket)
+    mocker.patch.object(client, 'set_time')
+
+    client.run()
+
+    fake_socket.settimeout.assert_called_once_with(CONNECTION_TIMEOUT_SECONDS)
+
+
+def test_run_reports_empty_answer(mocker):
+    mocker.patch.object(TimeClient, 'last_synced_at', None)
+    client = TimeClient()
+    fake_socket = mocker.Mock()
+    fake_socket.recv.return_value = b''
+    mocker.patch('src.Timesync.src.TimeClient.socket.socket', return_value=fake_socket)
+    set_time_mock = mocker.patch.object(client, 'set_time')
+
+    client.run()
+
+    set_time_mock.assert_not_called()
+    assert TimeClient.last_synced_at is None
+    assert client.error == "Invalid answer from the time server"

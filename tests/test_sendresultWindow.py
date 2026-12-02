@@ -267,3 +267,14 @@ def test_online_mode_file_error_still_sends_to_server(qtbot, mocker, tmp_path):
     create_mock.assert_called_once_with("ABCDEF", None)
     assert 'Saving to file failed' in widget.sendresultWindow.ui.statusBar.text()
     assert 'red' in widget.sendresultWindow.ui.statusBar.styleSheet()
+
+
+def test_resize_text_with_auto_resize_enabled(qtbot, mocker):
+    mocker.patch('src.controller.SendresultWindow.SettingsModel.get_auto_resize_window', return_value=True)
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.sendresultPushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    widget.sendresultWindow.resizeText(None)
+
+    ui = widget.sendresultWindow.ui
+    assert ui.lastnameLineEdit.font().pointSize() == ui.startnumLineEdit.font().pointSize()

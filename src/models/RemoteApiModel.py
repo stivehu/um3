@@ -106,10 +106,14 @@ class RemoteApiModel(object):
                 response = self.__session.post(link, data=params, timeout=1, allow_redirects=False)
             if response.status_code == 200 or response.status_code == 201:
                 self.status_code = response.status_code
+                # a Yii void actionjei (pl. update-by-rfid, setinthebox) üres törzzsel válaszolnak
+                if not response.content:
+                    return None
                 return response.json()
             else:
-                error_body = json.loads(response.text)
-                self.error = error_body.get('message', '') if isinstance(error_body, dict) else ''
+                # a Yii átirányítása (pl. bejelentkezés nélkül 302) üres törzsű
+                error_body = json.loads(response.text) if response.text else None
+                self.error = self.__error_message(error_body)
                 self.status_code = response.status_code
                 return None
         # except ConnectionError:
@@ -122,6 +126,15 @@ class RemoteApiModel(object):
             self.status_code = 451
             return None
         return response
+
+    @staticmethod
+    def __error_message(error_body):
+        if isinstance(error_body, dict):
+            return error_body.get('message', '')
+        # a Yii validációs hibája (422): [{"field": ..., "message": ...}, ...]
+        if isinstance(error_body, list):
+            return "\n".join(error['message'] for error in error_body)
+        return ''
 
     # def __sendRequest(self, mode, link, params):
     #     if mode == "put":

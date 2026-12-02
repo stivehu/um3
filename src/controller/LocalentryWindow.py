@@ -154,11 +154,12 @@ class LocalentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         if self.__check_dependies():
             send_data = self.get_entry_field()
             self.newentry = self.entry.create_new_entry(send_data)
-            if self.newentry == send_data:
+            # a timing szerver a teljes létrehozott modellt adja vissza, nem csak a küldött mezőket
+            if self.newentry is not None:
                 self.cleanFields()
                 _translate=QCoreApplication.translate
                 self.ui.statusBarLabel.setText(_translate("Form", "New entry added"))
-            elif self.newentry == None:
+            else:
                 self.printErrors()
 
     def printErrors(self):

@@ -56,6 +56,8 @@ class AgegroupModel(object):
         return -1
 
     def get_agegroup_from_age(self, age: int):
+        if self.__agegroups is None:
+            return None
         for agegroup in self.__agegroups:
             minage = agegroup['minage']
             maxage = agegroup['maxage']

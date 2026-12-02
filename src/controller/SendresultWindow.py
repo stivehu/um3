@@ -76,7 +76,7 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.ui.firstnameLabel.setFont(font)
         self.ui.firstnameLineEdit.setFont(font)
         self.ui.lastnameLabel.setFont(font)
-        self.ui.distanceLabel.setFont(font)
+        self.ui.lastnameLineEdit.setFont(font)
         self.ui.timestampLineEdit.setFont(font)
         self.ui.timestampLabel.setFont(font)
         self.ui.rfidLineEdit.setFont(font)
@@ -164,6 +164,18 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             return
         if EntrypickupModel.checkFormat(entry):
             self.fillFields(entry)
+            return
+        # ismeretlen chip: a szerver rögzíti az olvasást, de nevező nélkül ("Not exists entry"),
+        # ne maradjon kint az előző futó
+        self.cleanFields()
+        if row is not None:
+            self.setStatus(self.WARNING_STATUS_STYLE, entry.get('message', ''))
+
+    def cleanFields(self):
+        self.ui.startnumLineEdit.clear()
+        self.ui.firstnameLineEdit.clear()
+        self.ui.lastnameLineEdit.clear()
+        self.ui.timestampLineEdit.clear()
 
     def closeEvent(self, event):
         self.__closing = True

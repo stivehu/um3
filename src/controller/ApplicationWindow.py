@@ -117,6 +117,8 @@ class ApplicationWindow(QtWidgets.QMainWindow, RfidReaderMixin, ResizeFontMixin)
 
     def actionTimesync(self):
         from src.Timesync.src.TimeClient import TimeClient
+        # a beállítások ablakban közben módosíthatták a szerver címét
+        self.__settings = SettingsModel()
         timeClient = TimeClient(self.__settings.get_server_ip())
         timeClient.run()
         if timeClient.error==None:

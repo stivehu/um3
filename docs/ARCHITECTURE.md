@@ -52,7 +52,9 @@ visszaadja a szülő ablakot.
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
     dolgozza fel a GUI szálon (`__reading_rfid` flag, lásd Buktatók 10.) —
     TID vágólapra másolás, hiba a státuszsorba
-  - `actionTimesync(self)` — `TimeClient` hívása, szerveridő lekérdezés/szinkron
+  - `actionTimesync(self)` — `TimeClient` hívása, szerveridő lekérdezés/szinkron;
+    a `SettingsModel`-t minden híváskor újraolvassa (a beállítások ablakban
+    közben módosíthatták a szerver címét)
 - `LocalentryWindow` — helyi új nevező felvitele
   - `get_entry_field(self) -> dict` — form mezők → API payload dict
   - `__check_dependies(self) -> bool` — kötelező mezők validálása, piros jelölés
@@ -108,7 +110,10 @@ visszaadja a szülő ablakot.
     fájlba írt sor `event_uuid`-jával (fájlhibánál `None`, a régi működés), így
     a fájl későbbi feltöltése nem duplikál. `None` válasz (timeout, kapcsolat,
     5xx) → sárga státusz és a sikertelen beküldések száma; automatikus
-    újraküldés nincs, a pótlás a fájl feltöltése a timelaps-on
+    újraküldés nincs, a pótlás a fájl feltöltése a timelaps-on. Ismeretlen
+    chipnél a timelaps rögzíti az olvasást, de 200-zal `{"message": "Not exists
+    entry"}`-t ad: a mezők kiürülnek (ne maradjon kint az előző futó), a
+    státuszsorba sárgán az üzenet kerül
   - offline módban nincs hálózati hívás: a mezőkben chip +
     időbélyeg (rajtszám/név üres), státuszsoron a napi fájl és az ablakban mentett
     sorok száma. Az ablak- és
@@ -208,7 +213,11 @@ Saját beágyazott git repóval rendelkezik, lásd Buktatók.
 - `TimeClient.run(self)` — csatlakozik a szerverhez, kiszámítja a hálózati
   késleltetést, majd `set_time()`-mal beállítja a helyi órát; sikernél a
   `TimeClient.last_synced_at` osztályattribútumba írja az idejét (csak a
-  folyamat élettartamáig, a `SendresultWindow` offline módban mutatja)
+  folyamat élettartamáig, a `SendresultWindow` offline módban mutatja).
+  A GUI szálon fut, ezért `CONNECTION_TIMEOUT_SECONDS` timeouttal; minden
+  hálózati hiba (elgépelt cím, nem elérhető hálózat, timeout) és a válasz
+  nélküli bontás `self.error`-ba kerül, nem dob kivételt (egy slotból kiszálló
+  kivétel a PyQt6-ban az egész alkalmazást leállítja)
 - `TimeServer.run(self)` — egyszerű echo-szerver: visszaküldi a saját idejét a
   kliens időbélyegével együtt
 
@@ -220,7 +229,11 @@ Saját beágyazott git repóval rendelkezik, lásd Buktatók.
    és `None`-t ad vissza kivétel helyett — hívás után mindig ellenőrizd
    `self.error`-t / `status_code`-ot. A hibatörzs JSON-jét csak akkor olvassa
    `message` kulcsként, ha az valóban dict (pl. bejelentkezés nélküli hívásnál
-   a szerver `"null"` törzset is adhat).
+   a szerver `"null"` törzset is adhat). Üres törzs (a Yii void actionjei 200-zal,
+   a bejelentkezésre irányító 302) nem hiba: `None`, `error == ''`, a
+   `status_code` megmarad. A Yii validációs hibája (422, pl. foglalt rajtszám)
+   `[{"field", "message"}]` lista: az üzenetek soronként összefűzve kerülnek
+   `error`-ba.
 3. `uhfreader18.py` és `uhfreader288m.py` egyaránt `G2InventoryResponseFrame`-et
    definiál, eltérő byte-elrendezéssel; `Chafonrfid.py` jelenleg csak a
    18-as verziót importálja és használja.
@@ -278,7 +291,18 @@ Saját beágyazott git repóval rendelkezik, lásd Buktatók.
    ezekből dolgozz, és ne bízz bennük naprakészként.
 12. Tesztek a hálózati/soros réteget mockolják (`pytest-mock`,
     `transport.MockTransport`) — új modell/controller teszt írásakor kövesd
-    ezt a mintát, ne hívj élő szervert vagy hardvert.
+    ezt a mintát, ne hívj élő szervert vagy hardvert. Kivétel a
+    `tests/acceptance/`: ott a felhasználói folyamatok a főablakból indulva
+    futnak, valódi `SettingsModel`/`RemoteApiModel`-lel egy helyi
+    `FakeRaceServer` HTTP szerver (timelaps + nevezesV2 végpontok, a Yii
+    válaszformátumát követve) és a `SerialTransport` helyére tett
+    `FakeRfidReader` (valódi G2 inventory frame-ek) ellen; az `um.conf` a
+    teszt ideiglenes munkakönyvtárában jön létre. Az óraszinkronhoz
+    `FakeTimeServer` fut, a rendszeridőt állító `os.system` hívást a teszt
+    elkapja (soha nem fut le). Modális ablakra (`QMessageBox`, `QFileDialog`)
+    az `on_modal` fixture válaszol, ékezetes szöveget a `type_text` gépel
+    (a `QTest.keyClicks` csak ASCII-t tud). Futtatás headless:
+    `QT_QPA_PLATFORM=offscreen venv/bin/python -m pytest tests/acceptance`.
 13. `PyQt6.QtWebEngineWidgets`-et (a `ShowResultWindow`/`showresult.py`
     használja) a `QApplication` létrehozása ELŐTT kell importálni, különben
     `ImportError`-t dob induláskor — ez működik magától, amíg a

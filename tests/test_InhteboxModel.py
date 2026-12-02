@@ -1,5 +1,6 @@
 from unittest import TestCase
 import pytest,pytest_mock
+from PyQt6.QtCore import QModelIndex, Qt
 
 from src.models.IntheboxModel import IntheboxModel
 from src.models.RemoteApiModel import RemoteApiModel
@@ -28,3 +29,27 @@ def test_init_keeps_server_error_from_initial_list(mocker):
     mocker.patch('src.models.AgegroupModel.RemoteApiModel.sendAjaxRequest', return_value=None)
     intheboxmodel = IntheboxModel()
     assert intheboxmodel.error == 'Server error'
+
+
+def test_inserting_item_position(mocker):
+    mocker.patch('src.models.IntheboxModel.RemoteApiModel.sendAjaxRequest', return_value=mock_ajaxrequest)
+    intheboxmodel = IntheboxModel()
+    assert intheboxmodel.get_inserting_item() is None
+    assert intheboxmodel.set_inserting_item(10015) is intheboxmodel
+    intheboxmodel.list()
+    assert intheboxmodel.get_inserting_item() == [1, 2]
+
+
+def test_table_model_interface(mocker):
+    mocker.patch('src.models.IntheboxModel.RemoteApiModel.sendAjaxRequest', return_value=mock_ajaxrequest[:12])
+    intheboxmodel = IntheboxModel()
+    assert intheboxmodel.rowCount(QModelIndex()) == 2
+    assert intheboxmodel.columnCount(QModelIndex()) == 10
+    assert intheboxmodel.data(intheboxmodel.index(1, 0), Qt.ItemDataRole.DisplayRole) == 10010
+    assert intheboxmodel.data(intheboxmodel.index(0, 0), Qt.ItemDataRole.EditRole) is None
+
+
+def test_data_outside_short_last_row_returns_none(mocker):
+    mocker.patch('src.models.IntheboxModel.RemoteApiModel.sendAjaxRequest', return_value=mock_ajaxrequest[:12])
+    intheboxmodel = IntheboxModel()
+    assert intheboxmodel.data(intheboxmodel.index(1, 5), Qt.ItemDataRole.DisplayRole) is None
