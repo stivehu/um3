@@ -25,6 +25,7 @@ class ApplicationWindow(QtWidgets.QMainWindow, RfidReaderMixin, ResizeFontMixin)
         self.ui.setupUi(self)
         self.connectSignalsSlots()
         self.__settings = SettingsModel()
+        self.initMainWindowButtons()
         self.initResize()
         self.__rfid = None
         self.__reading_rfid = False
@@ -43,6 +44,10 @@ class ApplicationWindow(QtWidgets.QMainWindow, RfidReaderMixin, ResizeFontMixin)
         self.ui.showResultPushButton.clicked.connect(self.actionShowResultPushButton)
         self.ui.timesyncPushButton.clicked.connect(self.actionTimesync)
         self.ui.exitPushButton.clicked.connect(self.close)
+
+    def initMainWindowButtons(self):
+        for button in SettingsModel.MAIN_WINDOW_BUTTONS:
+            getattr(self.ui, button).setEnabled(self.__settings.is_main_window_button_enabled(button))
 
     def actionSendresultPushButton(self):
         self.hide()
@@ -119,7 +124,7 @@ class ApplicationWindow(QtWidgets.QMainWindow, RfidReaderMixin, ResizeFontMixin)
         from src.Timesync.src.TimeClient import TimeClient
         # a beállítások ablakban közben módosíthatták a szerver címét
         self.__settings = SettingsModel()
-        timeClient = TimeClient(self.__settings.get_server_ip())
+        timeClient = TimeClient(self.__settings.get_server_ip(), password=self.__settings.get_time_sync_password())
         timeClient.run()
         if timeClient.error==None:
             self.ui.statusbar.showMessage(timeClient.servertime,3000)

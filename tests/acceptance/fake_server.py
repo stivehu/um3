@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import socketserver
 import threading
@@ -357,13 +359,14 @@ ROUTES = {
 
 
 class FakeTimeServer:
-    """A Timesync TimeServer protokollja: a kliens időbélyege mellé visszaküldi
-    a saját (itt rögzített) idejét. `answering=False` esetén fogadja a
-    kapcsolatot, de nem válaszol (lefagyott vagy leálló időszerver), majd
-    `hold_seconds` után bontja."""
+    """A Timesync TimeServer protokollja: a kliens kérése ("<időbélyeg> <nonce>")
+    elé a saját (itt rögzített) idejét írja, és a közös jelszóval HMAC-SHA256
+    aláírást fűz hozzá. `answering=False` esetén fogadja a kapcsolatot, de nem
+    válaszol (lefagyott vagy leálló időszerver), majd `hold_seconds` után bontja."""
 
-    def __init__(self, server_time, answering=True, hold_seconds=TIME_SERVER_HOLD_SECONDS):
+    def __init__(self, server_time, password, answering=True, hold_seconds=TIME_SERVER_HOLD_SECONDS):
         self.server_time = server_time
+        self.password = password
         self.answering = answering
         self.hold_seconds = hold_seconds
         self.__release = threading.Event()
@@ -371,9 +374,11 @@ class FakeTimeServer:
 
         class Handler(socketserver.BaseRequestHandler):
             def handle(self):
-                request_time = self.request.recv(1024).decode()
+                client_request = self.request.recv(1024).decode()
                 if fake.answering:
-                    self.request.sendall(('%s %s' % (fake.server_time, request_time)).encode())
+                    message = '%s %s' % (fake.server_time, client_request)
+                    signature = hmac.new(fake.password.encode(), message.encode(), hashlib.sha256).hexdigest()
+                    self.request.sendall(('%s %s' % (message, signature)).encode())
                 else:
                     fake._FakeTimeServer__release.wait(fake.hold_seconds)
 

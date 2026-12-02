@@ -78,3 +78,13 @@ def test_invalid_interval_does_not_break_desk_windows(main_window, rfid_reader, 
 
     wait_until(lambda: main_window.chipControllWindow.ui.startnumLineEdit.text() == '101')
     assert um_conf.get('chipcontrollinterval').isdigit()
+
+
+def test_saving_settings_keeps_button_locks_and_time_sync_password(main_window, um_conf, click):
+    um_conf.set(timesyncpushbuttonenabled=False, timesyncpassword='kozos-idoszinkron-jelszo')
+    settings = open_settings(main_window, click)
+
+    save_and_close(settings, click)
+
+    assert um_conf.get('timesyncpushbuttonenabled') == 'False'
+    assert um_conf.get('timesyncpassword') == 'kozos-idoszinkron-jelszo'

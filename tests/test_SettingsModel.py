@@ -130,3 +130,48 @@ def test_password_with_percent_sign_is_saved_and_read_back():
     SettingsModel().set_entry_site_password('ti%tok').save_config()
 
     assert SettingsModel().get_entry_site_password() == 'ti%tok'
+
+
+def test_time_sync_password_is_empty_by_default():
+    assert SettingsModel().get_time_sync_password() == ''
+
+
+def test_time_sync_password_is_saved_and_read_back():
+    SettingsModel().set_time_sync_password('id%o-jelszo').save_config()
+
+    assert SettingsModel().get_time_sync_password() == 'id%o-jelszo'
+
+
+def test_all_main_window_buttons_are_enabled_by_default():
+    settings = SettingsModel()
+
+    assert all(settings.is_main_window_button_enabled(button) for button in SettingsModel.MAIN_WINDOW_BUTTONS)
+
+
+def test_main_window_button_flags_are_written_to_um_conf():
+    SettingsModel().save_config()
+
+    with open('um.conf') as config_file:
+        content = config_file.read()
+    for button in SettingsModel.MAIN_WINDOW_BUTTONS:
+        assert '%senabled = True' % button.lower() in content
+
+
+@pytest.mark.parametrize('value, enabled', [
+    ('False', False),
+    ('false', False),
+    ('no', False),
+    ('0', False),
+    ('True', True),
+    ('yes', True),
+    # elgépelt érték: inkább tiltott maradjon, mint hogy a pult el se induljon
+    ('nemtom', False),
+])
+def test_main_window_button_flag_is_read_from_um_conf(value, enabled):
+    with open('um.conf', 'w') as config_file:
+        config_file.write('[DEFAULT]\nsettingPushButtonEnabled = %s\n' % value)
+
+    settings = SettingsModel()
+
+    assert settings.is_main_window_button_enabled('settingPushButton') is enabled
+    assert settings.is_main_window_button_enabled('timesyncPushButton') is True

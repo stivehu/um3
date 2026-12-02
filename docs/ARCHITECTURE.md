@@ -54,7 +54,10 @@ visszaadja a szülő ablakot.
     TID vágólapra másolás, hiba a státuszsorba
   - `actionTimesync(self)` — `TimeClient` hívása, szerveridő lekérdezés/szinkron;
     a `SettingsModel`-t minden híváskor újraolvassa (a beállítások ablakban
-    közben módosíthatták a szerver címét)
+    közben módosíthatták a szerver címét); a közös jelszót az um.conf
+    `timesyncpassword` kulcsából adja át
+  - `initMainWindowButtons(self)` — a `SettingsModel.MAIN_WINDOW_BUTTONS`
+    gombjait az um.conf `<objectName>Enabled` kulcsai szerint tiltja
 - `LocalentryWindow` — helyi új nevező felvitele
   - `get_entry_field(self) -> dict` — form mezők → API payload dict
   - `__check_dependies(self) -> bool` — kötelező mezők validálása, piros jelölés
@@ -176,6 +179,13 @@ visszaadja a szülő ablakot.
   - `get/set_offline_result_file()` — mindkét módban ide íródnak a
     leolvasások, napi fájlra bontva (alap: `DEFAULT_OFFLINE_RESULT_FILE`, az
     `um.conf` mellett; ld. `OfflineResultModel.daily_file_name()`)
+  - `get/set_time_sync_password()` — az időszinkron közös jelszava (alap: üres,
+    ekkor a pult nem szinkronizál); csak az um.conf-ban állítható, a
+    beállítások ablakban nincs mezője
+  - `is_main_window_button_enabled(button)` — `MAIN_WINDOW_BUTTONS` (a főablak
+    gombjainak objectName-jei) mind `<objectName>Enabled = True` alapértékkel
+    kerül a DEFAULT-ba (így a mentett um.conf-ban is látszik); `getboolean`-nel
+    olvassa (False/no/0), elgépelt értéknél tiltott
 - `RemoteApiModel` — HTTP kliens mindkét szerverhez
   - `sendAjaxRequest(self, link, mode='get', params=None)` — az egyetlen tényleges
     hívó; minden más `get_*_link()`/`get_*_url()` metódus csak URL-t épít
@@ -239,8 +249,18 @@ Saját beágyazott git repóval rendelkezik, lásd Buktatók.
   nélküli bontás, valamint a nem véges időválasz (`inf`/`nan`) `self.error`-ba
   kerül, nem dob kivételt (egy slotból kiszálló
   kivétel a PyQt6-ban az egész alkalmazást leállítja)
-- `TimeServer.run(self)` — egyszerű echo-szerver: visszaküldi a saját idejét a
-  kliens időbélyegével együtt
+- Hitelesítés: a kliens `"<időbélyeg> <nonce>"`-t küld (`secrets.token_hex`), a
+  szerver `"<szerver idő> <a kérés> <HMAC-SHA256(jelszó, előző mezők)>"`-t ad
+  vissza. A kliens csak helyes aláírású és a saját kérését visszaadó válaszból
+  állítja az órát (`AUTHENTICATION_ERROR`), jelszó nélkül nem is csatlakozik
+  (`NO_PASSWORD_ERROR`). A régi, aláírás nélküli szerverrel ezért nem működik.
+  `MAX_ROUND_TRIP_SECONDS`-nál lassabb választ is elutasít (`SLOW_ANSWER_ERROR`):
+  a visszatartott hiteles válasz az RTT felével állítaná el az órát.
+- `TimeServer(host, port, password)` — jelszó nélkül `ValueError`; a `main.py`
+  a `TIMESYNC_PASSWORD` környezeti változóból olvassa
+- `TimeServer.run(self)` — a kérés bájtjai elé írja a saját idejét, és aláírja;
+  egyszerre egy klienst szolgál ki, ezért kapcsolatonként `CLIENT_TIMEOUT_SECONDS`
+  timeout, a kapcsolati hiba (`OSError`) csak az adott kapcsolatot zárja le
 
 ## Konvenciók, buktatók
 

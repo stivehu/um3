@@ -11,6 +11,12 @@ class SettingsModel(object):
     RESULT_SEND_MODE_ONLINE = 'online'
     RESULT_SEND_MODE_OFFLINE = 'offline'
     DEFAULT_OFFLINE_RESULT_FILE = 'offline-results.csv'
+    # a főablak gombjai az um.conf-ban egyenként tilthatók: <objectName>Enabled = False
+    MAIN_WINDOW_BUTTONS = ('localEntrypushButton', 'preEntryPushButton', 'entryPickupPushButton',
+                           'chipControllPushButton', 'inTheBoxesPushButton', 'showResultPushButton',
+                           'sendresultPushButton', 'rfidPushButton', 'settingPushButton', 'timesyncPushButton',
+                           'exitPushButton')
+    MAIN_WINDOW_BUTTON_FLAG = '%sEnabled'
 
     def __init__(self):
         # interpoláció nélkül: a jelszóban és az URL-ben előforduló '%' ne okozzon hibát
@@ -27,8 +33,11 @@ class SettingsModel(object):
             "EntrySiteUsername": False,
             "EntrySitePassword": False,
             "ResultSendMode": self.RESULT_SEND_MODE_ONLINE,
-            "OfflineResultFile": self.DEFAULT_OFFLINE_RESULT_FILE
+            "OfflineResultFile": self.DEFAULT_OFFLINE_RESULT_FILE,
+            "TimeSyncPassword": ""
         }
+        for button in self.MAIN_WINDOW_BUTTONS:
+            self.__config['DEFAULT'][self.MAIN_WINDOW_BUTTON_FLAG % button] = 'True'
         self.__config.read(CONFIG_FILE)
 
     def save_config(self):
@@ -142,3 +151,17 @@ class SettingsModel(object):
     def set_offline_result_file(self, value):
         self.__config['DEFAULT']['OfflineResultFile'] = value
         return self
+
+    def get_time_sync_password(self):
+        return self.__config['DEFAULT']['TimeSyncPassword']
+
+    def set_time_sync_password(self, value):
+        self.__config['DEFAULT']['TimeSyncPassword'] = value
+        return self
+
+    def is_main_window_button_enabled(self, button):
+        try:
+            return self.__config['DEFAULT'].getboolean(self.MAIN_WINDOW_BUTTON_FLAG % button)
+        except ValueError:
+            # elgépelt érték: a gomb tiltva marad, a pult ettől még elindul
+            return False

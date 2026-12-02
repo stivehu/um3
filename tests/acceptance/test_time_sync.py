@@ -6,21 +6,23 @@ from tests.acceptance.fake_server import FakeTimeServer
 SERVER_TIME = 1767225600.0
 TIME_SERVER_HOST = '127.0.0.1'
 UNRESOLVABLE_SERVER = 'idomero.invalid'
+TIME_SYNC_PASSWORD = 'kozos-idoszinkron-jelszo'
+OTHER_PASSWORD = 'tamado-jelszava'
 
 
 @pytest.fixture
 def time_server(monkeypatch):
-    server = FakeTimeServer(SERVER_TIME)
+    server = FakeTimeServer(SERVER_TIME, TIME_SYNC_PASSWORD)
     server.start()
     # a TimeClient a 99-es (privilegizált) portot használja, a teszt szerver szabad porton fut
-    monkeypatch.setattr(TimeClient.__init__, '__defaults__', ('localhost', server.port))
+    monkeypatch.setattr(TimeClient.__init__, '__defaults__', ('localhost', server.port, ''))
     yield server
     server.stop()
 
 
 @pytest.fixture
 def um_conf(um_conf, time_server, request):
-    um_conf.set(serverip=getattr(request, 'param', TIME_SERVER_HOST))
+    um_conf.set(serverip=getattr(request, 'param', TIME_SERVER_HOST), timesyncpassword=TIME_SYNC_PASSWORD)
     return um_conf
 
 
@@ -115,5 +117,26 @@ def test_invalid_time_from_server_is_rejected(main_window, system_clock, time_se
     click(main_window.ui.timesyncPushButton)
 
     assert status_message(main_window) == 'Invalid answer from the time server'
+    assert system_clock == []
+    assert TimeClient.last_synced_at is None
+
+
+def test_time_server_with_other_password_is_rejected(main_window, system_clock, time_server, click):
+    # a LAN-on bárki elindíthat egy időszervert: a pult csak a közös jelszót ismerőnek hisz
+    time_server.password = OTHER_PASSWORD
+
+    click(main_window.ui.timesyncPushButton)
+
+    assert status_message(main_window) == 'Time server authentication failed'
+    assert system_clock == []
+    assert TimeClient.last_synced_at is None
+
+
+def test_time_sync_without_password_in_um_conf_is_refused(main_window, system_clock, um_conf, click):
+    um_conf.set(timesyncpassword='')
+
+    click(main_window.ui.timesyncPushButton)
+
+    assert status_message(main_window) == 'No time sync password set'
     assert system_clock == []
     assert TimeClient.last_synced_at is None
