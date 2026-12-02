@@ -48,6 +48,8 @@ class FakeRaceServer:
         self.created_entries = []
         self.laptimers = {}
         self.requests = []
+        # True: a szerver fogadja a kapcsolatot, de válasz nélkül bontja (leállt backend, szakadt hálózat)
+        self.down = False
         self.__lock = threading.Lock()
         self.__httpd = ThreadingHTTPServer(('127.0.0.1', 0), self.__handler_class())
         self.__thread = threading.Thread(target=self.__httpd.serve_forever, daemon=True)
@@ -99,6 +101,9 @@ class FakeRaceServer:
                 path = '/' + '/'.join(part for part in url.path.split('/') if part)
                 query = {key: values[0] for key, values in parse_qs(url.query).items()}
                 server._FakeRaceServer__record(method, path, query, form)
+                if server.down:
+                    self.close_connection = True
+                    return
                 route = ROUTES.get((method, path))
                 if route is None:
                     self.send_json(404, {'name': 'Not Found', 'message': 'Page not found.', 'status': 404})

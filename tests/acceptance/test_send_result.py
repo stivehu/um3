@@ -113,3 +113,29 @@ def test_file_write_error_is_shown_but_result_still_sent(main_window, rfid_reade
     assert window.ui.statusBar.text().startswith('Saving to file failed')
     assert 'color: red' in window.ui.statusBar.styleSheet()
     assert CHIP_ELEK in {laptimer['rfid'] for laptimer in race_server.laptimers.values()}
+
+
+def test_file_write_error_stays_visible_while_reader_is_empty(main_window, rfid_reader, um_conf, tmp_path, click,
+                                                              wait_until, wait_for_scans):
+    # a célban dolgozó ember nem nézi folyamatosan a képernyőt: a biztonsági mentés hibája ne tűnjön el
+    # a következő üres olvasással
+    um_conf.set(offlineresultfile=tmp_path / 'nincs-ilyen-mappa' / 'results.csv')
+    window = open_send_result(main_window, click)
+    read_chip_once(rfid_reader, wait_until, lambda: window.ui.startnumLineEdit.text() == '101')
+
+    wait_for_scans()
+    window.close()
+
+    assert window.ui.statusBar.text().startswith('Saving to file failed')
+
+
+def test_server_unreachable_warning_stays_visible_while_reader_is_empty(main_window, rfid_reader, um_conf, click,
+                                                                        wait_until, wait_for_scans):
+    um_conf.set(serverip=UNREACHABLE_SERVER)
+    window = open_send_result(main_window, click)
+    read_chip_once(rfid_reader, wait_until, lambda: window.ui.statusBar.text() != '')
+
+    wait_for_scans()
+    window.close()
+
+    assert window.ui.statusBar.text().startswith('Server not reachable, saved to file')

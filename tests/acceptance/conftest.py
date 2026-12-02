@@ -22,6 +22,8 @@ SCAN_INTERVAL_MS = 50
 WAIT_AFTER_READ_MS = 300
 WAIT_TIMEOUT_MS = 5000
 UNREACHABLE_SERVER = '127.0.0.1:1'
+# ennyi újabb olvasási kísérletet várunk ki, mielőtt kimondjuk, hogy valami megmaradt vagy nem történt meg
+SCANS_TO_OBSERVE = 3
 INDICATOR_X = 5
 MODAL_POLL_MS = 50
 MODAL_POLL_ATTEMPTS = 100
@@ -70,8 +72,9 @@ class UmConf:
     def __init__(self, path):
         self.path = path
 
+    # a fájl tartalmát betű szerint kezeljük: a jelszóban lehet '%' is
     def set(self, **values):
-        config = ConfigParser()
+        config = ConfigParser(interpolation=None)
         config.read(self.path)
         for key, value in values.items():
             config['DEFAULT'][key] = str(value)
@@ -79,7 +82,7 @@ class UmConf:
             config.write(config_file)
 
     def get(self, key):
-        config = ConfigParser()
+        config = ConfigParser(interpolation=None)
         config.read(self.path)
         return config['DEFAULT'][key]
 
@@ -129,6 +132,14 @@ def wait_until(qtbot):
     def _wait_until(condition, timeout=WAIT_TIMEOUT_MS):
         qtbot.waitUntil(condition, timeout=timeout)
     return _wait_until
+
+
+@pytest.fixture
+def wait_for_scans(wait_until, rfid_reader):
+    def _wait_for_scans(count=SCANS_TO_OBSERVE):
+        target = rfid_reader.open_count + count
+        wait_until(lambda: rfid_reader.open_count >= target)
+    return _wait_for_scans
 
 
 @pytest.fixture

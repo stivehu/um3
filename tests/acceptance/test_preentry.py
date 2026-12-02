@@ -171,3 +171,83 @@ def test_insert_then_save_pairs_chip_with_shown_entry(main_window, rfid_reader, 
     assert race_server.registrations['202']['rfid'] == CHIP_NEW
     assert window.ui.startnumHeaderlineEdit.text() == '202'
     assert any('Saved %s to 202' % CHIP_NEW in line for line in history(window))
+
+
+def test_not_payed_warning_stays_while_reader_is_empty(main_window, qtbot, click, wait_for_scans):
+    window = open_preentry(main_window, click)
+    login(window, qtbot, click)
+    read_startnum(window, qtbot, click, '203')
+
+    wait_for_scans()
+
+    assert window.ui.statusBar.text() == 'Not payed'
+
+
+def test_failed_read_does_not_leave_previous_runner_for_new_startnum(main_window, race_server, qtbot, click):
+    # a fejlécben már 202 áll: ha alatta 201 adatai maradnak, a chipet a rossz nevezőhöz mentenék
+    window = open_preentry(main_window, click)
+    login(window, qtbot, click)
+    read_startnum(window, qtbot, click, '201')
+    race_server.down = True
+
+    click(window.ui.nextpushButton)
+
+    assert window.ui.startnumHeaderlineEdit.text() == '202'
+    assert window.ui.startnumlineEdit.text() != '201'
+    assert window.ui.statusBar.text() != ''
+
+
+def test_save_while_server_down_is_not_reported_as_saved(main_window, rfid_reader, race_server, qtbot, click,
+                                                         wait_until):
+    window = open_preentry(main_window, click)
+    login(window, qtbot, click)
+    read_startnum(window, qtbot, click, '202')
+    rfid_reader.place(CHIP_NEW)
+    wait_until(lambda: window.ui.rfidHeaderlineEdit.text() == CHIP_NEW)
+    click(window.ui.insertpushButton)
+    race_server.down = True
+
+    click(window.ui.savepushButton)
+
+    assert "Can't  save %s to 202" % CHIP_NEW in history(window)[0]
+    assert window.ui.statusBar.text() != ''
+
+
+def test_insert_history_names_inserted_chip(main_window, rfid_reader, qtbot, click, wait_until):
+    window = open_preentry(main_window, click)
+    login(window, qtbot, click)
+    read_startnum(window, qtbot, click, '202')
+    rfid_reader.place(CHIP_NEW)
+    wait_until(lambda: window.ui.rfidHeaderlineEdit.text() == CHIP_NEW)
+
+    click(window.ui.insertpushButton)
+
+    assert 'Insert %s to startnum 202' % CHIP_NEW in history(window)[0]
+
+
+PASSWORD_WITH_PERCENT = 'ti%tok'
+
+
+def test_stored_password_with_percent_sign_logs_in_again(main_window, race_server, um_conf, qtbot, click):
+    race_server.users = {USERNAME: PASSWORD_WITH_PERCENT}
+    window = open_preentry(main_window, click)
+    window.ui.storePasswordcheckBox.setChecked(True)
+    login(window, qtbot, click, password=PASSWORD_WITH_PERCENT)
+    click(window.ui.closepushButton)
+
+    window = open_preentry(main_window, click)
+
+    assert um_conf.get('entrysitepassword') == PASSWORD_WITH_PERCENT
+    assert login_button_color(window) == LOGGED_IN_COLOR
+
+
+def test_closed_window_stops_polling_reader(main_window, rfid_reader, qtbot, click, wait_until):
+    window = open_preentry(main_window, click)
+    rfid_reader.place(CHIP_NEW)
+    wait_until(lambda: window.ui.rfidHeaderlineEdit.text() == CHIP_NEW)
+
+    click(window.ui.closepushButton)
+    reads_at_close = rfid_reader.open_count
+    qtbot.wait(WAIT_AFTER_READ_MS * 3)
+
+    assert rfid_reader.open_count == reads_at_close

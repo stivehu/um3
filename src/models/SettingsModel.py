@@ -8,7 +8,8 @@ class SettingsModel(object):
     DEFAULT_OFFLINE_RESULT_FILE = 'offline-results.csv'
 
     def __init__(self):
-        self.__config = ConfigParser()
+        # interpoláció nélkül: a jelszóban és az URL-ben előforduló '%' ne okozzon hibát
+        self.__config = ConfigParser(interpolation=None)
         self.__config['DEFAULT'] = {
             "ServerIp": "192.168.0.115",
             "ChipcontrollInterval": 1000,

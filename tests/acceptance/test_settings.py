@@ -63,3 +63,18 @@ def test_offline_result_file_chosen_with_browse_is_saved(main_window, um_conf, t
 
     assert settings.ui.offlineResultFileLineEdit.text() == chosen_file
     assert um_conf.get('offlineresultfile') == chosen_file
+
+
+@pytest.mark.parametrize('typed_interval', ['', 'egy mp', '1,5'])
+def test_invalid_interval_does_not_break_desk_windows(main_window, rfid_reader, um_conf, qtbot, click, wait_until,
+                                                      typed_interval):
+    settings = open_settings(main_window, click)
+    settings.ui.chipcontrollIntervalLineEdit.clear()
+    qtbot.keyClicks(settings.ui.chipcontrollIntervalLineEdit, typed_interval)
+    save_and_close(settings, click)
+
+    click(main_window.ui.chipControllPushButton)
+    rfid_reader.place(CHIP_ELEK)
+
+    wait_until(lambda: main_window.chipControllWindow.ui.startnumLineEdit.text() == '101')
+    assert um_conf.get('chipcontrollinterval').isdigit()

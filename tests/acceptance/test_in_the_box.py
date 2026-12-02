@@ -1,6 +1,6 @@
 from PyQt6.QtCore import Qt
 
-from tests.acceptance.conftest import CHIP_ANNA, CHIP_ELEK
+from tests.acceptance.conftest import CHIP_ANNA, CHIP_ELEK, UNREACHABLE_SERVER
 
 # A "Dobozban maradt" ablak a verseny után a dobozban maradt chipeket jelöli
 # meg: csak olyan nevezőt, akinek a chipje a szerver szerint a dobozban van.
@@ -79,3 +79,13 @@ def test_list_shows_boxes_marked_at_other_desk(main_window, race_server, qtbot, 
 
     assert window.ui.counterValuelabel.text() == '2'
     assert table_values(window) == [101, 102]
+
+
+def test_unreachable_server_is_reported(main_window, um_conf, click, wait_for_scans):
+    # üres lista és 0-s számláló mellett nem derülne ki, hogy a szerver nem érhető el
+    um_conf.set(serverip=UNREACHABLE_SERVER)
+
+    window = open_in_the_box(main_window, click)
+    wait_for_scans()
+
+    assert window.ui.statusBar.text() != ''

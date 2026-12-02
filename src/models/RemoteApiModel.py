@@ -97,6 +97,8 @@ class RemoteApiModel(object):
     def sendAjaxRequest(self, link, mode='get', params=None):
         response = None
         self.error = ''
+        # hálózati hibánál nincs válasz: ne maradjon meg az előző kérés (pl. 200-as) státusza
+        self.status_code = 0
         try:
             if mode == "put":
                 response = self.__session.put(link, params=params, timeout=1, allow_redirects=False)

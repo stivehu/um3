@@ -1,3 +1,4 @@
+from PyQt6.QtCore import QCoreApplication
 from PyQt6.QtWidgets import (QDialog, QFileDialog)
 
 from src.controller.WindowMixin import ResizeFontMixin
@@ -9,6 +10,7 @@ class SettingsWindow(QDialog, ResizeFontMixin):
     # A hosszú címkék miatt 40-es osztónál HD felbontáson vízszintesen görgetni kell.
     FONT_RESIZE_DIVISOR = 56
     OFFLINE_RESULT_FILE_FILTER = "CSV (*.csv)"
+    INVALID_FIELD_STYLE = 'background-color: rgb(239, 41, 41);'
 
     def __init__(self, parent=None):
         super(SettingsWindow, self).__init__(parent)
@@ -31,8 +33,24 @@ class SettingsWindow(QDialog, ResizeFontMixin):
         self.ui.offlineResultFileBrowsePushButton.clicked.connect(self.actionOfflineResultFileBrowsePushButton)
 
     def actionSavePushButton(self):
+        # a desk ablakok egész számként olvassák: hibás érték mentése után meg sem nyílnának
+        if not self.validateMillisecondFields():
+            self.ui.statusBar.setText(QCoreApplication.translate("Form", "Times must be whole milliseconds"))
+            return
+        self.ui.statusBar.setText("")
         self.collectSettings()
         self.__settings.save_config()
+
+    def validateMillisecondFields(self):
+        valid = True
+        for line_edit in (self.ui.chipcontrollIntervalLineEdit, self.ui.chipcontrollWaitAfterReadlineEdit,
+                          self.ui.showResultMaxDisplayTimeLineEdit):
+            if line_edit.text().isdigit():
+                line_edit.setStyleSheet(None)
+            else:
+                line_edit.setStyleSheet(self.INVALID_FIELD_STYLE)
+                valid = False
+        return valid
 
     def actionOfflineResultFileBrowsePushButton(self):
         file_name, _ = QFileDialog.getSaveFileName(

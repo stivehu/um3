@@ -41,6 +41,8 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.ui.setupUi(self)
         self.connectSignalsSlots()
         self.__startnum_is_updating = False
+        # a nevezőre vonatkozó üzenet (pl. "Not payed"): az üres olvasások ne töröljék
+        self.__entry_status = None
         self.__rfid = None
         self.__last_consumed_rfid = None
         self.__reading_rfid = False
@@ -122,17 +124,18 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         _debug_logger.debug("actionSavepushButton: startnum=%r rfid=%r status_code=%r", startnum, rfid,
                              self.__entryModel.status_code)
         if self.__entryModel.status_code != 200:
-            self.ui.statusBar.setText(self.__entryModel.error)
+            self.setEntryStatus(self.__entryModel.error)
             self.ui.historylistWidget.insertItem(0, QCoreApplication.translate("Form", "%s Can't  save %s to %s") % (
             datetime.now().strftime("%H:%M:%S"), rfid, startnum))
             return False
-        self.ui.statusBar.setText(None)
+        self.setEntryStatus(None)
         self.ui.historylistWidget.insertItem(0, QCoreApplication.translate("Form", "%s Saved %s to %s") % (
             datetime.now().strftime("%H:%M:%S"), rfid, startnum))
         return True
 
     def actioninsertpushButton(self):
-        self.__last_consumed_rfid = self.ui.rfidHeaderlineEdit.text()
+        inserted_rfid = self.ui.rfidHeaderlineEdit.text()
+        self.__last_consumed_rfid = inserted_rfid
         _debug_logger.debug("actioninsertpushButton: consuming rfid=%r for startnum=%r",
                              self.__last_consumed_rfid, self.ui.startnumlineEdit.text())
         self.ui.rfidlineEdit.setText(self.ui.rfidHeaderlineEdit.text())
@@ -141,7 +144,7 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
                                                                            "%s Insert %s to startnum %s") % (
                                                  datetime.now().strftime(
                                                      "%H:%M:%S"),
-                                                 self.ui.rfidHeaderlineEdit.text(),
+                                                 inserted_rfid,
                                                  self.ui.startnumlineEdit.text()))
 
     def actionNextButton(self):
@@ -223,17 +226,15 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
 
     def readStartnum(self, startnum):
         result = self.__entryModel.read_entry_from_startnum(startnum)
+        if self.__entryModel.status_code != 200 or not self.__entryModel.checkentryResult(result):
+            # a fejlécben már az új rajtszám áll: az előző nevező adataihoz ne lehessen chipet menteni
+            self.cleanEntryFields()
         if result == None and self.__entryModel.status_code == 302:
             self.setLoginButtonColor('red')
         elif self.__entryModel.status_code == 404:
-            self.ui.firstnamelineEdit.setText('')
-            self.ui.lastnamelineEdit.setText('')
-            self.ui.rfidlineEdit.setText('')
-            self.ui.distancelineEdit.setText('')
-            self.ui.startnumlineEdit.setText('')
-            self.ui.statusBar.setText(QCoreApplication.translate("Form", "Not exists startnum"))
+            self.setEntryStatus(QCoreApplication.translate("Form", "Not exists startnum"))
         elif self.__entryModel.status_code == 200 and self.__entryModel.checkentryResult(result):
-            self.ui.statusBar.setText(None)
+            self.setEntryStatus(None)
             self.ui.firstnamelineEdit.setText(result['response']['firstname'])
             self.ui.lastnamelineEdit.setText(result['response']['lastname'])
             self.ui.rfidlineEdit.setText(result['response']['rfid'])
@@ -242,10 +243,23 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             self.checkPayedStatus(result)
             self.ui.historylistWidget.insertItem(0, QCoreApplication.translate("Form", "%s Read %s")
                                                  % (datetime.now().strftime("%H:%M:%S"), startnum))
+        else:
+            self.setEntryStatus(self.__entryModel.error)
+
+    def cleanEntryFields(self):
+        self.ui.firstnamelineEdit.setText('')
+        self.ui.lastnamelineEdit.setText('')
+        self.ui.rfidlineEdit.setText('')
+        self.ui.distancelineEdit.setText('')
+        self.ui.startnumlineEdit.setText('')
+
+    def setEntryStatus(self, text):
+        self.__entry_status = text
+        self.ui.statusBar.setText(text)
 
     def checkPayedStatus(self, result):
         if result['response']['payed'] != True:
-            self.ui.statusBar.setText(QCoreApplication.translate("Form", "Not payed"))
+            self.setEntryStatus(QCoreApplication.translate("Form", "Not payed"))
 
     def initResize(self):
         if self.__settings.get_auto_resize_window():
@@ -280,7 +294,7 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         if error is not None:
             self.ui.statusBar.setText(error)
         else:
-            self.ui.statusBar.setText(None)
+            self.ui.statusBar.setText(self.__entry_status)
         self.__rfid = rfid
         if self.__rfid is not None and self.__rfid == self.__last_consumed_rfid:
             _debug_logger.debug("scanrfid: ignoring lingering consumed chip %r", self.__rfid)
@@ -293,6 +307,9 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             self.timer.singleShot(self.__settings.get_chipcontroll_wait_after_read(), self.restore_timer)
 
     def restore_timer(self):
+        # az olvasás utáni szünet a bezárás után is lejárhat: a bezárt ablak ne olvasson tovább
+        if self.__closing:
+            return
         _debug_logger.debug("restore_timer: restarting timer")
         self.timer.stop()
         self.timer.start(self.__settings.get_chipcontroll_interval())

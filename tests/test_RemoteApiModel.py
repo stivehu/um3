@@ -218,3 +218,17 @@ def test_sendAjaxRequest_joins_validation_error_messages(mocker):
     assert remoteApiModel.sendAjaxRequest('http://x/api/entry/create', 'post', {}) is None
     assert remoteApiModel.error == 'Startnum "101" has already been taken.\nRfid "ABC" has already been taken.'
     assert remoteApiModel.status_code == 422
+
+
+def test_sendAjaxRequest_io_error_does_not_keep_previous_status_code(mocker):
+    # a hívók a status_code alapján döntenek (pl. "Saved"): hálózati hibánál ne maradjon meg az előző 200
+    mocker.patch('src.models.SettingsModel.SettingsModel.get_server_ip', return_value="192.168.0.115")
+    remoteApiModel = RemoteApiModel()
+    mocker.patch.object(remoteApiModel._RemoteApiModel__session, 'get',
+                        return_value=_response(mocker, 200, content=b'{}', json_body={}))
+    remoteApiModel.sendAjaxRequest('http://192.168.0.115/api/entry/listinthebox', 'get')
+    mocker.patch.object(remoteApiModel._RemoteApiModel__session, 'get', side_effect=IOError())
+
+    remoteApiModel.sendAjaxRequest('http://192.168.0.115/api/entry/listinthebox', 'get')
+
+    assert remoteApiModel.status_code != 200

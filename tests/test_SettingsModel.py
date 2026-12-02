@@ -124,3 +124,9 @@ def test_result_send_save_config():
     savedsettings = SettingsModel()
     assert savedsettings.get_result_send_mode() == SettingsModel.RESULT_SEND_MODE_OFFLINE
     assert savedsettings.get_offline_result_file() == 'D:\\results\\race.csv'
+
+
+def test_password_with_percent_sign_is_saved_and_read_back():
+    SettingsModel().set_entry_site_password('ti%tok').save_config()
+
+    assert SettingsModel().get_entry_site_password() == 'ti%tok'

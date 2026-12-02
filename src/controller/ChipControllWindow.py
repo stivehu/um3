@@ -94,6 +94,8 @@ class ChipControllWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         entry = None
         if self.__rfid is not None:
             entry = MyJson.loads(self.__entrypickupModel.get_entry_from_rfid(self.__rfid))
+            if self.__entrypickupModel.error:
+                self.ui.statusBar.setText(self.__entrypickupModel.error)
         if EntrypickupModel.checkFormat(entry):
             self.fillFields(entry)
         else:
@@ -115,6 +117,9 @@ class ChipControllWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.timer.singleShot(self.__settings.get_chipcontroll_wait_after_read(), self.restore_timer)
 
     def restore_timer(self):
+        # az olvasás utáni szünet a bezárás után is lejárhat: a bezárt ablak ne olvasson tovább
+        if self.__closing:
+            return
         self.timer.stop()
         self.timer.start(self.__settings.get_chipcontroll_interval())
 

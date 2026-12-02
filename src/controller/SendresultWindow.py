@@ -32,6 +32,8 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.__offlineResultModel = OfflineResultModel(self.__settings.get_offline_result_file())
         self.__offline_saved_count = 0
         self.__failed_send_count = 0
+        # az utolsó leolvasás eredménye (pl. fájlírási hiba): az üres olvasások ne töröljék
+        self.__result_status = ("", "")
         self.initMode()
         self.connectSignalsSlots()
         self.initResize()
@@ -110,10 +112,14 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.__read_worker = None
         if self.__closing:
             return
-        self.setStatus("", error)
         self.__rfid = rfid
         if self.__rfid is None:
+            if error is not None:
+                self.setStatus("", error)
+            else:
+                self.setStatus(*self.__result_status)
             return
+        self.setResultStatus("", "")
         # előbb a fájlba, hogy szakadó hálózatnál is utólag feltölthető legyen
         row = self.saveToFile(self.__rfid)
         if not self.__offline:
@@ -129,13 +135,17 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.ui.statusBar.setStyleSheet(style)
         self.ui.statusBar.setText(text)
 
+    def setResultStatus(self, style, text):
+        self.__result_status = (style, text)
+        self.setStatus(style, text)
+
     def saveToFile(self, rfid):
         read_at = datetime.datetime.now()
         try:
             row = self.__offlineResultModel.append(rfid, read_at)
         except OSError as e:
-            self.setStatus(self.ERROR_STATUS_STYLE,
-                           QCoreApplication.translate("Form", "Saving to file failed: %s") % e)
+            self.setResultStatus(self.ERROR_STATUS_STYLE,
+                                 QCoreApplication.translate("Form", "Saving to file failed: %s") % e)
             return None
         if self.__offline:
             self.showOfflineSaved(row, self.__offlineResultModel.daily_file_name(read_at))
@@ -148,8 +158,8 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.ui.lastnameLineEdit.clear()
         self.ui.rfidLineEdit.setText(row['rfid'])
         self.ui.timestampLineEdit.setText(row['timestamp'])
-        self.setStatus("", QCoreApplication.translate("Form", "Offline saved: %s (%d rows)")
-                       % (file_name, self.__offline_saved_count))
+        self.setResultStatus("", QCoreApplication.translate("Form", "Offline saved: %s (%d rows)")
+                             % (file_name, self.__offline_saved_count))
 
     def sendOnline(self, rfid, row):
         event_uuid = None if row is None else row['event_uuid']
@@ -158,9 +168,10 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             self.__failed_send_count += 1
             # a fájlírási hiba a súlyosabb, azt nem írjuk felül
             if row is not None:
-                self.setStatus(self.WARNING_STATUS_STYLE,
-                               QCoreApplication.translate("Form", "Server not reachable, saved to file (%d failed)")
-                               % self.__failed_send_count)
+                self.setResultStatus(self.WARNING_STATUS_STYLE,
+                                     QCoreApplication.translate("Form",
+                                                                "Server not reachable, saved to file (%d failed)")
+                                     % self.__failed_send_count)
             return
         if EntrypickupModel.checkFormat(entry):
             self.fillFields(entry)
@@ -169,7 +180,7 @@ class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         # ne maradjon kint az előző futó
         self.cleanFields()
         if row is not None:
-            self.setStatus(self.WARNING_STATUS_STYLE, entry.get('message', ''))
+            self.setResultStatus(self.WARNING_STATUS_STYLE, entry.get('message', ''))
 
     def cleanFields(self):
         self.ui.startnumLineEdit.clear()

@@ -92,3 +92,18 @@ def test_pickup_without_read_chip_changes_nothing(main_window, race_server, clic
 
     assert race_server.requests_to('/api/entry/update-by-rfid') == []
     assert window.ui.startnumLineEdit.text() == ''
+
+
+def test_hand_out_while_server_down_is_reported_and_runner_cleared(main_window, rfid_reader, race_server, click,
+                                                                   wait_until):
+    window = open_pickup_window(main_window, click)
+    rfid_reader.place(CHIP_ELEK)
+    click(window.ui.readRfidPushButton)
+    wait_until(lambda: window.ui.startnumLineEdit.text() == '101')
+    race_server.down = True
+
+    click(window.ui.entryPickupPushButton)
+
+    assert window.ui.statusBar.text() != ''
+    assert window.ui.startnumLineEdit.text() == ''
+    assert not window.ui.entryPickupPushButton.isEnabled()

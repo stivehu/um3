@@ -26,6 +26,7 @@ class ShowInTheBoxesWindow(QDialog, RfidReaderMixin):
         self.initTimer()
         self.connectSignalsSlots()
         self.updateCounter()
+        self.ui.statusBar.setText(self.__intheboxmodel.error)
 
     def updateCounter(self):
         self.ui.counterValuelabel.setText(str(self.__intheboxmodel.count_all_record()))
@@ -40,6 +41,7 @@ class ShowInTheBoxesWindow(QDialog, RfidReaderMixin):
         self.__intheboxmodel.list()
         self.ui.startnumLineEdit.setText(None)
         self.updateCounter()
+        self.ui.statusBar.setText(self.__intheboxmodel.error)
 
 
     def initTimer(self):
@@ -58,7 +60,8 @@ class ShowInTheBoxesWindow(QDialog, RfidReaderMixin):
         self.__read_worker = None
         if self.__closing:
             return
-        self.ui.statusBar.setText(error)
+        # a lista lekérésének hibája az üres olvasások után is látsszon
+        self.ui.statusBar.setText(error if error is not None else self.__intheboxmodel.error)
         self.__rfid = rfid
         if self.__rfid is not None:
             self.__entryModel.setinthebox('rfid', self.__rfid)

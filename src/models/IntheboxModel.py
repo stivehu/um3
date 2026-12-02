@@ -25,6 +25,7 @@ class IntheboxModel(QtCore.QAbstractTableModel):
 
     def list(self):
         response = self.__remoteApi.sendAjaxRequest(self.__remoteApi.list_in_thebox_link())
+        self.error = ''
         self._data = []
         self._data.append([])
         if response == None:

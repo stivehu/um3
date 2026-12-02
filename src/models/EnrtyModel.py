@@ -35,6 +35,7 @@ class EntryModel(object):
     def read_entry_from_startnum(self, startnum):
         result = self.__remoteApi.sendAjaxRequest(self.__remoteApi.get_entry_from_startnum(startnum))
         self.status_code = self.__remoteApi.status_code
+        self.error = self.__remoteApi.error
         return result
 
     def checkentryResult(self, response):

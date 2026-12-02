@@ -34,6 +34,7 @@ class FakeRfidReader:
         self.__lock = threading.Lock()
         self.__epcs = []
         self.__connected = True
+        self.open_count = 0
 
     def place(self, *epcs):
         with self.__lock:
@@ -48,6 +49,7 @@ class FakeRfidReader:
 
     def open(self, device, *args, **kwargs):
         with self.__lock:
+            self.open_count += 1
             if not self.__connected:
                 raise serial.serialutil.SerialException("could not open port %s" % device)
             return MockTransport(inventory_frame(self.__epcs))

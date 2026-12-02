@@ -85,10 +85,16 @@ visszaadja a szülő ablakot.
   - `scanrfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
     dolgozza fel a GUI szálon (entry lookup, majd a timer ideiglenes
-    megállítása `restore_timer`-ig, lásd Buktatók 8. és 10.)
+    megállítása `restore_timer`-ig, lásd Buktatók 8. és 10.); a szerver
+    hibaüzenete (elérhetetlen szerver, ismeretlen chip) a státuszsorba kerül
 - `PreentryWindow` — előnevezés / rajtszám↔RFID párosítás a nevezési oldalon
   - `readStartnum(self, startnum)` — nevező lekérése rajtszám alapján;
-    302 státusz = nincs bejelentkezve, 404 = nincs ilyen rajtszám
+    302 státusz = nincs bejelentkezve, 404 = nincs ilyen rajtszám; ha nem
+    sikerült beolvasni, a nevező mezői kiürülnek (a fejlécben már az új
+    rajtszám áll, a chip ne az előző nevezőhöz mentődjön)
+  - `setEntryStatus(self, text)` — a nevezőre vonatkozó üzenet (pl. „Not
+    payed”, mentési hiba); a háttérolvasás csak olvasási hibával írja felül,
+    üres olvasás után ez látszik újra
   - `actionLoginForm(self)` / `try_auto_login(self)` — bejelentkezés nevezesV2-be
   - `actionNextButton` / `actionPrevButton` — rajtszám lépegetés (±1) + olvasás
   - `actionInsertSaveNextpushButton(self)` — RFID beszúrás + mentés + következő
@@ -98,6 +104,9 @@ visszaadja a szülő ablakot.
     dolgozza fel a GUI szálon, `ChipControllWindow`-hoz hasonló
     `restore_timer`-es debounce-szal (lásd Buktatók 8. és 10.)
 - `SendresultWindow` — RFID leolvasás időbélyeggel eredményküldéshez
+  - `setResultStatus(self, style, text)` — az utolsó leolvasás eredménye
+    (fájlírási hiba, elérhetetlen szerver); a következő leolvasásig megmarad,
+    az üres olvasások nem törlik
   - `scanrfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
     dolgozza fel a GUI szálon (`__reading_rfid` flag, `closeEvent` megvárja a
@@ -141,6 +150,9 @@ visszaadja a szülő ablakot.
     (`__blocked_rfid`/`__blocked_until`); más chip közben megjeleníthető
 - `SettingsWindow` — `um.conf` szerkesztő UI
   - `collectSettings(self)` / `initValues(self)` — UI ↔ `SettingsModel` szinkron
+  - `actionSavePushButton(self)` — csak akkor ment, ha a három ms-os mező
+    egész szám (`validateMillisecondFields`), mert a pult ablakok `int()`-tel
+    olvassák; hibás mezőt pirosra színez és a státuszsorba ír
   - `actionOfflineResultFileBrowsePushButton(self)` — „Tallózás”:
     `QFileDialog.getSaveFileName` (`DontConfirmOverwrite`, mert a fájlhoz
     hozzáfűzünk) az offline eredményfájl kiválasztásához
@@ -150,10 +162,12 @@ visszaadja a szülő ablakot.
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
     dolgozza fel a GUI szálon (`__reading_rfid` flag, `closeEvent` megvárja a
     workert, lásd Buktatók 10.), RFID alapú dobozba-jelölés,
-    `IntheboxModel.list()` frissít
+    `IntheboxModel.list()` frissít; a lista lekérésének hibája
+    (`IntheboxModel.error`) a státuszsorban marad az üres olvasások alatt is
 
 ### `src/models/` — üzleti logika, Qt UI-mentes (kivéve `IntheboxModel`)
-- `SettingsModel` — `um.conf` wrapper `ConfigParser`-rel; `get_*`/`set_*`
+- `SettingsModel` — `um.conf` wrapper `ConfigParser(interpolation=None)`-nel
+  (a jelszóban/URL-ben lehet `%`); `get_*`/`set_*`
   getter/setter párok, a setterek `self`-et adnak vissza (fluent), `save_config()`
   írja lemezre
   - `get/set_result_send_mode()` — eredménybeküldés módja:
@@ -231,7 +245,9 @@ Saját beágyazott git repóval rendelkezik, lásd Buktatók.
    `message` kulcsként, ha az valóban dict (pl. bejelentkezés nélküli hívásnál
    a szerver `"null"` törzset is adhat). Üres törzs (a Yii void actionjei 200-zal,
    a bejelentkezésre irányító 302) nem hiba: `None`, `error == ''`, a
-   `status_code` megmarad. A Yii validációs hibája (422, pl. foglalt rajtszám)
+   `status_code` megmarad. Hálózati hibánál (`IOError`) a `status_code` 0
+   lesz, nem marad meg az előző kérésé — különben pl. az előnevezés egy
+   korábbi 200 alapján „Saved”-et írna ki elérhetetlen szervernél. A Yii validációs hibája (422, pl. foglalt rajtszám)
    `[{"field", "message"}]` lista: az üzenetek soronként összefűzve kerülnek
    `error`-ba.
 3. `uhfreader18.py` és `uhfreader288m.py` egyaránt `G2InventoryResponseFrame`-et
@@ -257,7 +273,9 @@ Saját beágyazott git repóval rendelkezik, lásd Buktatók.
    a timert leállítja olvasás után és csak
    `get_chipcontroll_wait_after_read()` ms múlva indítja újra
    (`restore_timer`) — ez szándékos "debounce", ne távolítsd el gondolkodás
-   nélkül.
+   nélkül. A `restore_timer` bezárt ablakban (`__closing`) nem indít újra:
+   a szünet a bezárás után is lejárhat, és a rejtve megmaradó ablak
+   különben a végtelenségig olvasná a soros portot egy másik pult mellett.
 9. `PreentryWindow` ezen felül megjegyzi `__last_consumed_rfid`-ként az
    utoljára `actioninsertpushButton`-nal felhasznált RFID-et, és
    `scanrfid`-ben kihagyja — időzítéstől függetlenül elkerülve, hogy egy még
@@ -299,7 +317,10 @@ Saját beágyazott git repóval rendelkezik, lásd Buktatók.
     `FakeRfidReader` (valódi G2 inventory frame-ek) ellen; az `um.conf` a
     teszt ideiglenes munkakönyvtárában jön létre. Az óraszinkronhoz
     `FakeTimeServer` fut, a rendszeridőt állító `os.system` hívást a teszt
-    elkapja (soha nem fut le). Modális ablakra (`QMessageBox`, `QFileDialog`)
+    elkapja (soha nem fut le). `race_server.down = True` a szerver
+    leállását/hálózati szakadást szimulálja (válasz nélkül bont), a
+    `FakeRfidReader.open_count` és a `wait_for_scans` fixture az olvasási
+    kísérleteket számolja (pl. „az üzenet megmarad N olvasás után is”). Modális ablakra (`QMessageBox`, `QFileDialog`)
     az `on_modal` fixture válaszol, ékezetes szöveget a `type_text` gépel
     (a `QTest.keyClicks` csak ASCII-t tud). Futtatás headless:
     `QT_QPA_PLATFORM=offscreen venv/bin/python -m pytest tests/acceptance`.
