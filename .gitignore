@@ -147,3 +147,4 @@ tests/um.conf
 !/tests/um.conf
 /pynguin-report/
 
+test.out
