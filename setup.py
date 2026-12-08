@@ -8,6 +8,9 @@ except ImportError:
 
 import os
 
+BASE_VERSION = "0.6"
+BUILD_NUMBER = os.environ.get("UM3_BUILD_NUMBER", "0")
+
 # Dependencies are automatically detected, but it might need fine tuning.
 # "packages": ["os"] is used as example only
 translate = os.path.join(os.path.dirname(__file__), "src", "messages", "hu_HU.qm")
@@ -51,7 +54,7 @@ if sys.platform == "win32":
 
 setup(
     name="um3",
-    version="0.6",
+    version=f"{BASE_VERSION}.{BUILD_NUMBER}",
     description="User manager 3",
     options={"build_exe": build_exe_options,
              "bdist_msi": bdist_msi_options},

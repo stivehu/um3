@@ -9,6 +9,8 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      UM3_BUILD_NUMBER: ${{ github.run_number }}
 
     steps:
       - name: Checkout repository
@@ -36,11 +38,11 @@ jobs:
       - name: Upload MSI installer
         uses: actions/upload-artifact@v5
         with:
-          name: um3-installer
+          name: um3-installer-${{ github.run_number }}
           path: dist/*.msi
 
       - name: Upload raw build output
         uses: actions/upload-artifact@v5
         with:
-          name: um3-build
+          name: um3-build-${{ github.run_number }}
           path: build/
