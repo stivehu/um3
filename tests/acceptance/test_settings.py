@@ -54,7 +54,8 @@ def choose_file(file_name):
 
 
 def test_offline_result_file_chosen_with_browse_is_saved(main_window, um_conf, tmp_path, click, on_modal):
-    chosen_file = str(tmp_path / 'verseny.csv')
+    # a Qt fájldialógus Windows alatt is perjeles útvonalat ad vissza
+    chosen_file = (tmp_path / 'verseny.csv').as_posix()
     settings = open_settings(main_window, click)
 
     on_modal(QFileDialog, choose_file(chosen_file))

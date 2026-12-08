@@ -1,3 +1,7 @@
+import base64
+import datetime
+import re
+
 import pytest
 
 from src.Timesync.src.TimeClient import TimeClient
@@ -35,6 +39,23 @@ def system_clock(monkeypatch):
     return commands
 
 
+POWERSHELL_TIME_FORMAT = '%Y-%m-%d %H:%M:%S'
+
+
+def _decode_powershell(encoded):
+    return base64.b64decode(encoded).decode('utf-16-le')
+
+
+def commanded_time(command):
+    # Linuxon `sudo date -s @<epoch>`, Windowson kétszeresen kódolt PowerShell Set-Date
+    if command.startswith('powershell'):
+        outer_script = _decode_powershell(command.split()[-1])
+        inner_script = _decode_powershell(re.search(r"'-EncodedCommand','([^']+)'", outer_script).group(1))
+        local_time = re.search(r"Set-Date -Date '([^']+)'", inner_script).group(1)
+        return datetime.datetime.strptime(local_time, POWERSHELL_TIME_FORMAT).timestamp()
+    return int(re.search(r'@(\d+)', command).group(1))
+
+
 def status_message(main_window):
     return main_window.ui.statusbar.currentMessage()
 
@@ -44,7 +65,7 @@ def test_clock_is_set_to_server_time(main_window, system_clock, click):
 
     assert status_message(main_window).startswith('Kapott idő:')
     assert len(system_clock) == 1
-    assert '@%d' % SERVER_TIME in system_clock[0]
+    assert commanded_time(system_clock[0]) == SERVER_TIME
 
 
 def test_offline_result_window_shows_last_clock_sync(main_window, system_clock, um_conf, click):
