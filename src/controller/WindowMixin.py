@@ -2,6 +2,7 @@ import atexit
 
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import QApplication
 
 from src.chafonrfid.Chafonrfid import Chafonrfid
 
@@ -85,9 +86,9 @@ class RfidReaderMixin:
 class ResizeFontMixin:
     def _resizeFont(self, divisor=40, default_size=14):
         width = self.rect().width() // divisor
-        if width > default_size:
-            return QFont('', width)
-        return QFont('', default_size)
+        font = QFont(QApplication.font())
+        font.setPointSize(max(width, default_size))
+        return font
 
     def _resizeCloseButtonFont(self):
         return self._resizeFont(CLOSE_BUTTON_FONT_DIVISOR, CLOSE_BUTTON_FONT_DEFAULT_SIZE)
