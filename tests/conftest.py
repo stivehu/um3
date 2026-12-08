@@ -1,8 +1,15 @@
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QCoreApplication, QEvent
+from PyQt6.QtCore import QCoreApplication, QEvent, Qt
 
 from src.controller.WindowMixin import _wait_for_active_workers
+
+
+@pytest.fixture(scope='session', autouse=True)
+def qt_dialogs_instead_of_native(qapp):
+    # a natív (pl. Windows) fájldialógus nem látszik activeModalWidget()-ként,
+    # így a tesztek nem tudnák megválaszolni, és a futás megakadna
+    QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)
 
 
 @pytest.fixture(autouse=True)
