@@ -157,11 +157,11 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         currentStartnum = int(self.ui.startnumHeaderlineEdit.text())
         nextStartnum = currentStartnum + 1
         self.ui.startnumHeaderlineEdit.setText(str(nextStartnum))
-        self.readStartnum(str(nextStartnum))
-        self.ui.historylistWidget.insertItem(0, QCoreApplication.translate("Form",
-                                                                           "%s Jump to %s") % (
-                                                 datetime.now().strftime(
-                                                     "%H:%M:%S"), nextStartnum))
+        if self.readStartnum(str(nextStartnum)):
+            self.ui.historylistWidget.insertItem(0, QCoreApplication.translate("Form",
+                                                                               "%s Jump to %s") % (
+                                                     datetime.now().strftime(
+                                                         "%H:%M:%S"), nextStartnum))
         self.__startnum_is_updating = False
 
     def actionPrevButton(self):
@@ -171,11 +171,11 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         currentStartnum = int(self.ui.startnumHeaderlineEdit.text())
         prevStartnum = currentStartnum - 1
         self.ui.startnumHeaderlineEdit.setText(str(prevStartnum))
-        self.readStartnum(str(prevStartnum))
-        self.ui.historylistWidget.insertItem(0, QCoreApplication.translate("Form",
-                                                                           "%s Jump to %s") % (
-                                                 datetime.now().strftime(
-                                                     "%H:%M:%S"), prevStartnum))
+        if self.readStartnum(str(prevStartnum)):
+            self.ui.historylistWidget.insertItem(0, QCoreApplication.translate("Form",
+                                                                               "%s Jump to %s") % (
+                                                     datetime.now().strftime(
+                                                         "%H:%M:%S"), prevStartnum))
         self.__startnum_is_updating = False
 
     def actionLoginForm(self):
@@ -226,13 +226,16 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
 
     def readStartnum(self, startnum):
         result = self.__entryModel.read_entry_from_startnum(startnum)
+        if self.__entryModel.status_code == 404:
+            # nem létező rajtszámra nem ugrunk: a fejléc visszaáll a kint lévő nevezőre
+            self.ui.startnumHeaderlineEdit.setText(self.ui.startnumlineEdit.text())
+            self.setEntryStatus(QCoreApplication.translate("Form", "Not exists startnum: %s") % startnum)
+            return False
         if self.__entryModel.status_code != 200 or not self.__entryModel.checkentryResult(result):
             # a fejlécben már az új rajtszám áll: az előző nevező adataihoz ne lehessen chipet menteni
             self.cleanEntryFields()
         if result == None and self.__entryModel.status_code == 302:
             self.setLoginButtonColor('red')
-        elif self.__entryModel.status_code == 404:
-            self.setEntryStatus(QCoreApplication.translate("Form", "Not exists startnum"))
         elif self.__entryModel.status_code == 200 and self.__entryModel.checkentryResult(result):
             self.setEntryStatus(None)
             self.ui.firstnamelineEdit.setText(result['response']['firstname'])
@@ -243,8 +246,10 @@ class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             self.checkPayedStatus(result)
             self.ui.historylistWidget.insertItem(0, QCoreApplication.translate("Form", "%s Read %s")
                                                  % (datetime.now().strftime("%H:%M:%S"), startnum))
+            return True
         else:
             self.setEntryStatus(self.__entryModel.error)
+        return False
 
     def cleanEntryFields(self):
         self.ui.firstnamelineEdit.setText('')

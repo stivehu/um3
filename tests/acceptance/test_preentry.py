@@ -72,16 +72,29 @@ def test_reading_without_login_asks_for_login(main_window, qtbot, click):
     assert window.ui.lastnamelineEdit.text() == ''
 
 
-def test_unknown_startnum_clears_fields(main_window, qtbot, click):
+def test_unknown_startnum_keeps_current_entry(main_window, qtbot, click):
     window = open_preentry(main_window, click)
     login(window, qtbot, click)
     read_startnum(window, qtbot, click, '201')
 
     read_startnum(window, qtbot, click, '999')
 
-    assert window.ui.statusBar.text() == 'Not exists startnum'
-    assert window.ui.lastnamelineEdit.text() == ''
-    assert window.ui.startnumlineEdit.text() == ''
+    assert window.ui.statusBar.text() == 'Not exists startnum: 999'
+    assert window.ui.startnumHeaderlineEdit.text() == '201'
+    assert window.ui.lastnamelineEdit.text() == 'Nagy'
+    assert window.ui.startnumlineEdit.text() == '201'
+
+
+def test_next_does_not_step_past_last_startnum(main_window, qtbot, click):
+    window = open_preentry(main_window, click)
+    login(window, qtbot, click)
+    read_startnum(window, qtbot, click, '203')
+
+    click(window.ui.nextpushButton)
+
+    assert window.ui.statusBar.text() == 'Not exists startnum: 204'
+    assert window.ui.startnumHeaderlineEdit.text() == '203'
+    assert window.ui.lastnamelineEdit.text() == 'Fekete'
 
 
 def test_unpaid_entry_is_warned(main_window, qtbot, click):

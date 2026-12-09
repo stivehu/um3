@@ -91,8 +91,8 @@
     </message>
     <message>
         <location filename="../controller/PreentryWindow.py" line="235" />
-        <source>Not exists startnum</source>
-        <translation>Nem létező rajtszám</translation>
+        <source>Not exists startnum: %s</source>
+        <translation>Nem létező rajtszám: %s</translation>
     </message>
     <message>
         <location filename="../controller/PreentryWindow.py" line="244" />

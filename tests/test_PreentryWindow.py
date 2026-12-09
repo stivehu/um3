@@ -199,12 +199,14 @@ def test_close_event_while_read_in_flight_does_not_crash(qtbot, mocker):
 PAYED_ENTRY = {'response': {'firstname': 'Teszt', 'lastname': 'Elek', 'rfid': 'ABCDEF', 'distance': '10 km',
                             'startnum': '100', 'payed': True}}
 NOT_PAYED_ENTRY = {'response': {**PAYED_ENTRY['response'], 'payed': False}}
+NEXT_ENTRY = {'response': {**PAYED_ENTRY['response'], 'startnum': '101'}}
 RED = QColor(255, 0, 0)
 
 
-def fake_read_entry(status_code, result):
+def fake_read_entry(status_code, result, error=''):
     def read_entry_from_startnum(self, startnum):
         self.status_code = status_code
+        self.error = error
         return result
 
     return read_entry_from_startnum
@@ -288,22 +290,90 @@ def test_read_startnum_redirect_marks_login_button_red(qtbot, mocker):
     assert login_button_color(widget.preentry) == RED
 
 
-def test_read_startnum_not_found_clears_fields(qtbot, mocker):
+def test_read_startnum_not_found_keeps_current_entry(qtbot, mocker):
     mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
                         side_effect=fake_read_entry(404, None))
     widget = ApplicationWindow()
     qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
     ui = widget.preentry.ui
-    for line_edit in (ui.firstnamelineEdit, ui.lastnamelineEdit, ui.rfidlineEdit, ui.distancelineEdit,
-                      ui.startnumlineEdit):
+    for line_edit in (ui.firstnamelineEdit, ui.lastnamelineEdit, ui.rfidlineEdit, ui.distancelineEdit):
         line_edit.setText("régi")
+    ui.startnumlineEdit.setText("100")
+    ui.startnumHeaderlineEdit.setText("999")
 
     widget.preentry.readStartnum("999")
 
-    for line_edit in (ui.firstnamelineEdit, ui.lastnamelineEdit, ui.rfidlineEdit, ui.distancelineEdit,
-                      ui.startnumlineEdit):
-        assert line_edit.text() == ""
-    assert ui.statusBar.text() == "Not exists startnum"
+    for line_edit in (ui.firstnamelineEdit, ui.lastnamelineEdit, ui.rfidlineEdit, ui.distancelineEdit):
+        assert line_edit.text() == "régi"
+    assert ui.startnumlineEdit.text() == "100"
+    assert ui.startnumHeaderlineEdit.text() == "100"
+    assert ui.statusBar.text() == "Not exists startnum: 999"
+
+
+def test_read_startnum_server_error_clears_fields(qtbot, mocker):
+    mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
+                        side_effect=fake_read_entry(500, None, "szerver hiba"))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    ui = widget.preentry.ui
+    ui.lastnamelineEdit.setText("régi")
+    ui.startnumlineEdit.setText("100")
+
+    widget.preentry.readStartnum("101")
+
+    assert ui.lastnamelineEdit.text() == ""
+    assert ui.startnumlineEdit.text() == ""
+    assert ui.statusBar.text() == "szerver hiba"
+
+
+def test_next_button_does_not_jump_to_not_existing_startnum(qtbot, mocker):
+    mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
+                        side_effect=fake_read_entry(404, None))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    ui = widget.preentry.ui
+    ui.startnumHeaderlineEdit.setText("100")
+    ui.startnumlineEdit.setText("100")
+    ui.lastnamelineEdit.setText("Elek")
+
+    qtbot.mouseClick(ui.nextpushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    assert ui.startnumHeaderlineEdit.text() == "100"
+    assert ui.lastnamelineEdit.text() == "Elek"
+    assert ui.statusBar.text() == "Not exists startnum: 101"
+    assert not any("Jump to" in text for text in history_texts(widget.preentry))
+
+
+def test_prev_button_does_not_jump_to_not_existing_startnum(qtbot, mocker):
+    mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
+                        side_effect=fake_read_entry(404, None))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    ui = widget.preentry.ui
+    ui.startnumHeaderlineEdit.setText("100")
+    ui.startnumlineEdit.setText("100")
+
+    qtbot.mouseClick(ui.prevpushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    assert ui.startnumHeaderlineEdit.text() == "100"
+    assert ui.statusBar.text() == "Not exists startnum: 99"
+    assert not any("Jump to" in text for text in history_texts(widget.preentry))
+
+
+def test_next_button_jumps_to_existing_startnum(qtbot, mocker):
+    mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
+                        side_effect=fake_read_entry(200, NEXT_ENTRY))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    ui = widget.preentry.ui
+    ui.startnumHeaderlineEdit.setText("100")
+    ui.startnumlineEdit.setText("100")
+
+    qtbot.mouseClick(ui.nextpushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    assert ui.startnumHeaderlineEdit.text() == "101"
+    assert ui.startnumlineEdit.text() == "101"
+    assert any("Jump to 101" in text for text in history_texts(widget.preentry))
 
 
 def test_read_startnum_found_fills_fields(qtbot, mocker):
@@ -383,7 +453,7 @@ def test_insert_save_next_saves_and_jumps_to_next(qtbot, mocker):
     update_rfid = mocker.patch.object(EntryModel, 'update_rfid_from_startnum', autospec=True,
                                       side_effect=fake_update_rfid(200))
     mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
-                        side_effect=fake_read_entry(404, None))
+                        side_effect=fake_read_entry(200, NEXT_ENTRY))
     widget = ApplicationWindow()
     qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
     ui = widget.preentry.ui
@@ -396,6 +466,25 @@ def test_insert_save_next_saves_and_jumps_to_next(qtbot, mocker):
     update_rfid.assert_called_once_with(mocker.ANY, "100", "ABCDEF")
     assert ui.rfidHeaderlineEdit.text() == ""
     assert ui.startnumHeaderlineEdit.text() == "101"
+
+
+def test_insert_save_next_stays_on_last_startnum(qtbot, mocker):
+    update_rfid = mocker.patch.object(EntryModel, 'update_rfid_from_startnum', autospec=True,
+                                      side_effect=fake_update_rfid(200))
+    mocker.patch.object(EntryModel, 'read_entry_from_startnum', autospec=True,
+                        side_effect=fake_read_entry(404, None))
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
+    ui = widget.preentry.ui
+    ui.startnumHeaderlineEdit.setText("100")
+    ui.startnumlineEdit.setText("100")
+    ui.rfidHeaderlineEdit.setText("ABCDEF")
+
+    qtbot.mouseClick(ui.insertSaveNextpushButton, QtCore.Qt.MouseButton.LeftButton)
+
+    update_rfid.assert_called_once_with(mocker.ANY, "100", "ABCDEF")
+    assert ui.startnumHeaderlineEdit.text() == "100"
+    assert ui.statusBar.text() == "Not exists startnum: 101"
 
 
 def test_insert_save_next_does_not_jump_when_save_fails(qtbot, mocker):

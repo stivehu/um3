@@ -91,15 +91,19 @@ visszaadja a szülő ablakot.
     megállítása `restore_timer`-ig, lásd Buktatók 8. és 10.); a szerver
     hibaüzenete (elérhetetlen szerver, ismeretlen chip) a státuszsorba kerül
 - `PreentryWindow` — előnevezés / rajtszám↔RFID párosítás a nevezési oldalon
-  - `readStartnum(self, startnum)` — nevező lekérése rajtszám alapján;
-    302 státusz = nincs bejelentkezve, 404 = nincs ilyen rajtszám; ha nem
-    sikerült beolvasni, a nevező mezői kiürülnek (a fejlécben már az új
-    rajtszám áll, a chip ne az előző nevezőhöz mentődjön)
+  - `readStartnum(self, startnum) -> bool` — nevező lekérése rajtszám alapján,
+    `True` csak sikeres beolvasásnál; 302 státusz = nincs bejelentkezve. 404
+    (nincs ilyen rajtszám): nem ugrik oda — a fejléc visszaáll a kint lévő
+    nevező rajtszámára, a mezők maradnak, a státuszsorban „Not exists
+    startnum: <szám>”. Más hibánál a nevező mezői kiürülnek (a fejlécben már
+    az új rajtszám áll, a chip ne az előző nevezőhöz mentődjön)
   - `setEntryStatus(self, text)` — a nevezőre vonatkozó üzenet (pl. „Not
     payed”, mentési hiba); a háttérolvasás csak olvasási hibával írja felül,
     üres olvasás után ez látszik újra
   - `actionLoginForm(self)` / `try_auto_login(self)` — bejelentkezés nevezesV2-be
-  - `actionNextButton` / `actionPrevButton` — rajtszám lépegetés (±1) + olvasás
+  - `actionNextButton` / `actionPrevButton` — rajtszám lépegetés (±1) + olvasás;
+    nem létező rajtszámnál helyben marad (`readStartnum`), „Jump to” csak
+    sikeres ugrásnál kerül a naplóba
   - `actionInsertSaveNextpushButton(self)` — RFID beszúrás + mentés + következő
     rajtszám egy gombnyomásra (insert → save → next láncolás)
   - `scanrfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
