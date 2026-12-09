@@ -236,6 +236,17 @@ def test_sendAjaxRequest_keeps_redirect_status_with_empty_body(mocker):
     assert remoteApiModel.status_code == 302
 
 
+def test_sendAjaxRequest_keeps_not_found_status_with_html_body(mocker):
+    remoteApiModel = RemoteApiModel()
+    response = _response(mocker, 404)
+    response.text = '<html><body><h1>404 Not Found</h1></body></html>'
+    mocker.patch.object(remoteApiModel._RemoteApiModel__session, 'get', return_value=response)
+
+    assert remoteApiModel.sendAjaxRequest('http://x/api/entry/view-from-startnum?startnum=999') is None
+    assert remoteApiModel.error == ''
+    assert remoteApiModel.status_code == 404
+
+
 def test_sendAjaxRequest_joins_validation_error_messages(mocker):
     remoteApiModel = RemoteApiModel()
     response = _response(mocker, 422)

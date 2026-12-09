@@ -276,7 +276,8 @@ Saját beágyazott git repóval rendelkezik, lásd Buktatók.
    `message` kulcsként, ha az valóban dict (pl. bejelentkezés nélküli hívásnál
    a szerver `"null"` törzset is adhat). Üres törzs (a Yii void actionjei 200-zal,
    a bejelentkezésre irányító 302) nem hiba: `None`, `error == ''`, a
-   `status_code` megmarad. Hálózati hibánál (`IOError`) a `status_code` 0
+   `status_code` megmarad. Nem JSON (HTML) hibatörzsnél (pl. a webszerver
+   404-es oldala) szintén `error == ''`, a `status_code` megmarad. Hálózati hibánál (`IOError`) a `status_code` 0
    lesz, nem marad meg az előző kérésé — különben pl. az előnevezés egy
    korábbi 200 alapján „Saved”-et írna ki elérhetetlen szervernél. A Yii validációs hibája (422, pl. foglalt rajtszám)
    `[{"field", "message"}]` lista: az üzenetek soronként összefűzve kerülnek

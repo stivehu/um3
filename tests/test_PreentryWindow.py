@@ -50,7 +50,14 @@ def test_close_event(qtbot):
     widget.preentry.close()
 
 
-def test_set_entry_startnum(qtbot):
+def test_set_entry_startnum(qtbot, mocker):
+    def read_existing_entry(self, startnum):
+        self.status_code = 200
+        self.error = ''
+        return {'response': {'firstname': 'Teszt', 'lastname': 'Elek', 'rfid': '', 'distance': '10 km',
+                             'startnum': startnum, 'payed': True}}
+
+    mocker.patch.object(EntryModel, 'read_entry_from_startnum', read_existing_entry)
     widget = ApplicationWindow()
     qtbot.mouseClick(widget.ui.preEntryPushButton, QtCore.Qt.MouseButton.LeftButton)
     widget.preentry.ui.startnumHeaderlineEdit.setText("20002")

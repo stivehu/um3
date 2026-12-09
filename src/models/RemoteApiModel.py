@@ -136,9 +136,7 @@ class RemoteApiModel(object):
                     return None
                 return response.json()
             else:
-                # a Yii átirányítása (pl. bejelentkezés nélkül 302) üres törzsű
-                error_body = json.loads(response.text) if response.text else None
-                self.error = self.__error_message(error_body)
+                self.error = self.__error_message(self.__error_body(response.text))
                 self.status_code = response.status_code
                 return None
         # except ConnectionError:
@@ -151,6 +149,17 @@ class RemoteApiModel(object):
             self.status_code = 451
             return None
         return response
+
+    @staticmethod
+    def __error_body(text):
+        # a Yii átirányítása (pl. bejelentkezés nélkül 302) üres törzsű,
+        # a webszerver saját hibaoldala (pl. élesben a 404) HTML: a státuszkód ettől még érvényes
+        if not text:
+            return None
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            return None
 
     @staticmethod
     def __error_message(error_body):
