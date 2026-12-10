@@ -26,6 +26,9 @@ BOARD = {'eventName': 'Teszt verseny', 'distances': [
 # a 10 km-es futam fejléce a 0. sor, Elek az 1.
 ELEK_ROW = 1
 MANY_RUNNERS = 60
+# Windowson a nagyobb betűk miatt 300 px magas ablakban a táblának csak ~30 px jutna
+TALL_WINDOW_WIDTH = 800
+TALL_WINDOW_HEIGHT = 700
 
 
 def scoreboard_of(rfid):
@@ -101,7 +104,7 @@ def test_shows_all_distances_in_one_list_on_open(qtbot, open_window):
 def test_scroll_step_moves_list_down(qtbot, result_server, open_window):
     result_server[0].return_value = (many_runners_board(), '')
     window = open_window()
-    window.resize(600, 300)
+    window.resize(TALL_WINDOW_WIDTH, TALL_WINDOW_HEIGHT)
     qtbot.waitUntil(lambda: window.ui.resultTable.rowCount() == MANY_RUNNERS + 1, timeout=FETCH_TIMEOUT_MS)
     scroll_bar = window.ui.resultTable.verticalScrollBar()
     assert scroll_bar.maximum() > 0
@@ -165,7 +168,7 @@ def test_list_scrolls_to_read_runner_and_stops(qtbot, result_server, open_window
     result_server[0].return_value = (many_runners_board(), '')
     result_server[1].side_effect = lambda rfid: (dict(scoreboard_of(rfid), startnum=target['startnum']), '')
     window = open_window()
-    window.resize(600, 300)
+    window.resize(TALL_WINDOW_WIDTH, TALL_WINDOW_HEIGHT)
     qtbot.waitUntil(lambda: window.ui.resultTable.rowCount() == MANY_RUNNERS + 1, timeout=FETCH_TIMEOUT_MS)
 
     window.showRunner(RFID)

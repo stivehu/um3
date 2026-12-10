@@ -241,6 +241,8 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             return
         scroll_bar = self.ui.resultTable.verticalScrollBar()
         if self.__seek_value is not None:
+            # átméretezéskor a sormagasság és a görgetési tartomány is változik
+            self.__seek_value = self.__centeredScrollValue(self.__highlighted_row)
             distance = self.__seek_value - scroll_bar.value()
             if abs(distance) <= SEEK_STEP_PX:
                 scroll_bar.setValue(self.__seek_value)
