@@ -42,7 +42,10 @@ include_files += [
 ]
 
 
-build_exe_options = {"excludes": ["tkinter"], "include_files": include_files, "optimize": 2}
+# a Qt 6.12 legalább 14.40-es MSVC runtime-ot igényel; a gépen lévő régebbi
+# MSVCP140.dll mellett a QtWebEngine (Eredmény kijelző) hozzáférési hibával leáll
+build_exe_options = {"excludes": ["tkinter"], "include_files": include_files, "optimize": 2,
+                     "include_msvcr": True}
 bdist_msi_options = {
     "all_users": True
 }
