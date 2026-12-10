@@ -18,7 +18,9 @@ NO_RESULT_TEXT = 'Nincs megjeleníthető eredmény'
 # a lista folyamatosan, pixelenként gördül; a beolvasott futóhoz gyorsabban, majd megáll
 SCROLL_TICK_MS = 40
 SCROLL_STEP_PX = 2
-SEEK_STEP_PX = 12
+SEEK_STEP_PX = 24
+# ennél messzebbi futóhoz előbb ugrik, csak az utolsó képernyőnyit gördíti
+SEEK_JUMP_SCREENS = 1
 # a lista végén ennyit áll, majd frissít és elölről kezdi
 END_PAUSE_MS = 5000
 # a chip levétele után ennyi idővel gördül tovább a lista
@@ -65,6 +67,7 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.__fetching_board = False
         self.__board = None
         self.__row_by_runner = {}
+        self.__distance_by_row = []
         self.__runner = None
         self.__highlighted_row = None
         self.__seek_value = None
@@ -98,6 +101,7 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         header.setSectionResizeMode(NAME_COLUMN, QHeaderView.ResizeMode.Stretch)
         table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         table.verticalHeader().setMinimumSectionSize(MIN_ROW_HEIGHT)
+        table.verticalScrollBar().valueChanged.connect(self.__updateDistanceLabel)
 
     def connectSignalsSlots(self):
         self.ui.closePushButton.clicked.connect(self.close)
@@ -244,6 +248,10 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             # átméretezéskor a sormagasság és a görgetési tartomány is változik
             self.__seek_value = self.__centeredScrollValue(self.__highlighted_row)
             distance = self.__seek_value - scroll_bar.value()
+            jump_limit = self.ui.resultTable.viewport().height() * SEEK_JUMP_SCREENS
+            if abs(distance) > jump_limit:
+                scroll_bar.setValue(self.__seek_value - (jump_limit if distance > 0 else -jump_limit))
+                return
             if abs(distance) <= SEEK_STEP_PX:
                 scroll_bar.setValue(self.__seek_value)
                 self.__hold()
@@ -290,18 +298,28 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         table = self.ui.resultTable
         self.__highlighted_row = None
         self.__row_by_runner = {}
+        self.__distance_by_row = []
         table.setRowCount(0)
         self.ui.eventLabel.setText(self.__board.get('eventName') or '')
         distances = self.__visibleDistances()
         if not distances:
-            self.__addSpanningRow(NO_RESULT_TEXT)
+            self.__addSpanningRow(NO_RESULT_TEXT, '')
         for distance in distances:
-            self.__addSpanningRow(distance['name'])
+            self.__addSpanningRow(distance['name'], distance['name'])
             for position, row in enumerate(distance['rows'], start=1):
                 self.__addRunnerRow(distance['name'], row, position)
         self.__resizeRows()
+        self.__updateDistanceLabel()
 
-    def __addSpanningRow(self, text):
+    # a futam fejléce kigördül, ezért a legfelső látható sor futamát a tábla fölött is kiírjuk
+    def __updateDistanceLabel(self):
+        top_row = self.ui.resultTable.rowAt(0)
+        if 0 <= top_row < len(self.__distance_by_row):
+            self.ui.distanceLabel.setText(self.__distance_by_row[top_row])
+        else:
+            self.ui.distanceLabel.setText('')
+
+    def __addSpanningRow(self, text, distance_name):
         table = self.ui.resultTable
         row_index = table.rowCount()
         table.insertRow(row_index)
@@ -313,6 +331,7 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         item.setForeground(HEADER_TEXT_BRUSH)
         table.setItem(row_index, 0, item)
         table.setSpan(row_index, 0, 1, len(RESULT_COLUMNS))
+        self.__distance_by_row.append(distance_name)
 
     def __addRunnerRow(self, distance_name, row, position):
         table = self.ui.resultTable
@@ -323,6 +342,7 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         if row.get('team'):
             table.item(row_index, NAME_COLUMN).setToolTip(row.get('firstname') or '')
         self.__row_by_runner[(distance_name, str(row.get('startnum')))] = row_index
+        self.__distance_by_row.append(distance_name)
 
     def __onScoreboardFetched(self, rfid, data, error):
         if rfid != self.__shown_rfid:
@@ -383,6 +403,10 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         worker.finished.connect(_unregister)
         worker.finished.connect(worker.deleteLater)
         worker.start()
+
+    # Esc-re a QDialog csak elrejtené az ablakot, az időzítők a háttérben futnának tovább
+    def reject(self):
+        self.close()
 
     def closeEvent(self, event):
         self.__closing = True

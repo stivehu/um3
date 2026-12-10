@@ -184,6 +184,57 @@ def test_list_scrolls_to_read_runner_and_stops(qtbot, result_server, open_window
     window.close()
 
 
+def test_far_runner_is_reached_within_about_one_screen_of_steps(qtbot, result_server, open_window):
+    rows = many_runners_board()['distances'][0]['rows']
+    target = rows[MANY_RUNNERS - 5]
+    result_server[0].return_value = (many_runners_board(), '')
+    result_server[1].side_effect = lambda rfid: (dict(scoreboard_of(rfid), startnum=target['startnum']), '')
+    window = open_window()
+    window.resize(TALL_WINDOW_WIDTH, TALL_WINDOW_HEIGHT)
+    qtbot.waitUntil(lambda: window.ui.resultTable.rowCount() == MANY_RUNNERS + 1, timeout=FETCH_TIMEOUT_MS)
+    window.showRunner(RFID)
+    qtbot.waitUntil(lambda: shows_runner(window, RFID), timeout=FETCH_TIMEOUT_MS)
+    viewport_height = window.ui.resultTable.viewport().height()
+    max_steps = viewport_height // show_result_module.SEEK_STEP_PX + 2
+
+    scroll_until_held(window, max_steps=max_steps)
+
+    assert window.isHolding()
+    window.close()
+
+
+def two_long_distances_board():
+    rows = many_runners_board()['distances'][0]['rows']
+    return {'eventName': 'Teszt verseny', 'distances': [{'id': 4, 'name': '10 km', 'rows': rows},
+                                                        {'id': 3, 'name': '5 km', 'rows': rows}]}
+
+
+def test_distance_label_shows_distance_of_top_visible_row(qtbot, result_server, open_window):
+    result_server[0].return_value = (two_long_distances_board(), '')
+    window = open_window()
+    window.resize(TALL_WINDOW_WIDTH, TALL_WINDOW_HEIGHT)
+    qtbot.waitUntil(lambda: window.ui.resultTable.rowCount() == 2 * (MANY_RUNNERS + 1), timeout=FETCH_TIMEOUT_MS)
+    scroll_bar = window.ui.resultTable.verticalScrollBar()
+    assert window.ui.distanceLabel.text() == '10 km'
+
+    scroll_bar.setValue(scroll_bar.maximum())
+
+    assert window.ui.distanceLabel.text() == '5 km'
+    window.close()
+
+
+def test_escape_closes_window_and_stops_timers(qtbot):
+    widget = ApplicationWindow()
+    qtbot.mouseClick(widget.ui.showResultPushButton, QtCore.Qt.MouseButton.LeftButton)
+    window = widget.showResultWindow
+
+    qtbot.keyClick(window, QtCore.Qt.Key.Key_Escape)
+
+    assert not window.timer.isActive()
+    assert not window.scrollTimer.isActive()
+    assert widget.isVisible()
+
+
 def test_runner_not_in_list_stops_scrolling_without_highlight(qtbot, result_server, open_window):
     result_server[1].side_effect = lambda rfid: (dict(scoreboard_of(rfid), startnum=999), '')
     window = open_window()
