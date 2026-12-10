@@ -136,25 +136,38 @@ visszaadja a szülő ablakot.
     a csoportcím jelzi az offline módot és `TimeClient.last_synced_at`-et
     (vagy hogy az óra nincs szinkronizálva). A `rfidLabel`/`rfidLineEdit`
     online módban rejtett
-- `ShowResultWindow` — "Eredmény kijelző": beágyazott `QWebEngineView`-ban
-  mutatja a timing szerver publikus eredményoldalait, kioszk-képernyőként
-  - alapból a `/entry/result` (összes futó) oldalt tölti be
+- `ShowResultWindow` — "Eredmény kijelző": natív Qt nézet (böngészőmotor
+  nélkül — a korábbi `QWebEngineView` Windows alatt leállította a programot),
+  kioszk-képernyőként
+  - a `ResultModel.fetch_result_board()` minden (soros) futamát egyetlen
+    `resultTable`-be teszi (futamonként zöld, teljes szélességű fejlécsor),
+    `VISIBLE_ROWS` sor fér ki egyszerre, a betű a sormagassághoz igazodik
+  - a `scrollTimer` `SCROLL_TICK_MS`-onként `SCROLL_STEP_PX`-szel görgeti
+    (`scrollStep()`); a lista végén `END_PAUSE_MS`-ig áll, majd újra lekéri a
+    listát és elölről kezdi
+  - chip olvasásakor nincs oldalváltás (`showRunner(rfid)`): a lista tovább
+    gördül, amíg a `ResultModel.fetch_scoreboard(rfid)` válasza megérkezik, majd
+    `SEEK_STEP_PX`-es lépésekkel a futó sorához (futam neve + rajtszám) gördül,
+    középre hozza, kiemeli, és megáll (`isHolding()`); a `detailLabel` mutatja
+    a futó adatait és helyezéseit (`scoreboard_detail_text`). Ha a futó nincs
+    a listán (nem vette fel a rajtszámát) vagy a chip ismeretlen (a szerver
+    üzenete), a lista helyben áll meg. A késve érkező, már nem mutatott chiphez
+    tartozó válasz elveszik
+  - a chip levétele után `RESUME_AFTER_REMOVAL_SECONDS` (3 mp) múlva
+    (`resumeScrolling()`) gördül tovább; ha közben visszateszik, marad
+  - ha a chip `get_show_result_max_display_time()` ms-nál tovább ott marad,
+    továbbgördül, és az adott chipet ugyanannyi ideig nem mutatja újra
+    (`__blocked_rfid`/`__blocked_until`); más chip közben megjeleníthető
+  - a letöltés `ResultFetchWorker` (QThread) háttérszálon fut, a
+    `closeEvent` megvárja
   - `setFullScreen(self, enabled)` — a checkable "Teljes képernyő" gomb
     (`fullScreenPushButton`) be/ki kapcsolja a `WindowFullScreen` állapotot
     és teljes képernyőn elrejti a (egyforma méretű) gombokat; ilyenkor
-    alkalmazásszintű `eventFilter` figyeli a dupla kattintást (a
-    `QWebEngineView` gyerek widgetje kapja az egéreseményt), ami kikapcsolja
-    a gombot és visszalép
+    alkalmazásszintű `eventFilter` figyeli a dupla kattintást (a táblázat
+    viewportja kapja az egéreseményt), ami kikapcsolja a gombot és visszalép
   - `scanrfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
-    az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
-    dolgozza fel a GUI szálon, majd `handleRfid(rfid)` dönt: olvasott chipnél
-    a `/entry/scoreboard?rfid=...` (a beolvasó saját eredménye) oldalra vált,
-    és addig mutatja, amíg a chip a leolvasón van (a timer közben fut tovább)
-  - a chip levétele után legalább `get_chipcontroll_wait_after_read()` ms-ig
-    még mutatja, utána visszaáll a listára
-  - ha a chip `get_show_result_max_display_time()` ms-nál tovább ott marad,
-    visszaáll a listára, és az adott chipet ugyanannyi ideig nem mutatja újra
-    (`__blocked_rfid`/`__blocked_until`); más chip közben megjeleníthető
+    az RFID olvasást; az eredményt `__onRfidRead` dolgozza fel a GUI szálon,
+    majd `handleRfid(rfid)` dönt
 - `SettingsWindow` — `um.conf` szerkesztő UI
   - `collectSettings(self)` / `initValues(self)` — UI ↔ `SettingsModel` szinkron
   - `actionSavePushButton(self)` — csak akkor ment, ha a három ms-os mező
@@ -206,11 +219,26 @@ visszaadja a szülő ablakot.
 - `EntrypickupModel` — `get_entry_from_rfid`, `updateEntryPickedUp/Down`,
   `create_entry_timestamp_from_rfid`; `checkFormat(entrydatas) -> bool`
   (statikus) ellenőrzi, hogy a válasz tartalmazza-e a várt kulcsokat
-- `ResultModel` — vékony wrapper `RemoteApiModel.get_result_url()` /
-  `get_scoreboard_url(rfid)` fölött; ezek nem JSON API linkek, hanem a
-  timing szerver publikus HTML oldalait (`/entry/result`,
-  `/entry/scoreboard?rfid=...`) címző URL-ek, amiket a `ShowResultWindow`
-  közvetlenül egy `QWebEngineView`-ba tölt be `sendAjaxRequest` nélkül
+- `ResultModel` — a timelaps meglévő végpontjaiból (a timelaps-ban nincs
+  külön um3 végpont): `fetch_result_board()` = futamlista
+  (`/api/distance/index`), a verseny neve (`/api/otherdata/view?id=1`,
+  hiánya nem hiba) és futamonként `POST /entry/get-distance-data`
+  (`distance_id`; a timelaps `EntryController`-ében a CSRF ki van kapcsolva,
+  token nem kell) → `{eventName, distances: [{id, name, rows}]}`;
+  `fetch_scoreboard(rfid)` = `/api/entry/view-by-rfid` (kétszer JSON-kódolt)
+  + a futó futamának sorai → `runner_scoreboard(entry, rows)`: a timelaps
+  `entry/scoreboard` számítása (abszolút hely = sorrend, nemek szerinti =
+  `category0_id`, korcsoportos = `category0_id` + `category1_id`, idő =
+  `circletimesum`, körszámlálós távnál `laplen · circlenum + fragment`
+  méter); a futót a rajtszáma azonosítja (a sorokban csak az első chip van),
+  rajt előtti, hiányzó vagy feladott futónak nincs helyezése. Mindkettő
+  `(adat, hiba)` párt ad (hálózati hiba, nem 200 → a Yii hibaüzenete vagy a
+  `reason`); `RESULT_TIMEOUT_SECONDS` = 5, blokkol, ezért csak háttérszálon.
+  Modulszintű megjelenítő függvények: `result_row_cells(row, position)` (a
+  timelaps `views/entry/result.php` szerint: rajt előtt üres hely,
+  „Még nem rajtolt el”, feladónál „ - feladta”, csapatnál csak a
+  csapatnév), `format_time`, `scoreboard_name`, `scoreboard_result_text`,
+  `scoreboard_detail_text` (a beolvasott futó két sora)
 - `IntheboxModel(QAbstractTableModel)` — dobozban lévő rajtszámok
   táblázat-modellje (`startnumTableView`-hoz); `list()` tölti újra a szerverről,
   10 oszloponként tördel
@@ -356,10 +384,3 @@ Saját beágyazott git repóval rendelkezik, lásd Buktatók.
     az `on_modal` fixture válaszol, ékezetes szöveget a `type_text` gépel
     (a `QTest.keyClicks` csak ASCII-t tud). Futtatás headless:
     `QT_QPA_PLATFORM=offscreen venv/bin/python -m pytest tests/acceptance`.
-13. `PyQt6.QtWebEngineWidgets`-et (a `ShowResultWindow`/`showresult.py`
-    használja) a `QApplication` létrehozása ELŐTT kell importálni, különben
-    `ImportError`-t dob induláskor — ez működik magától, amíg a
-    `ShowResultWindow` importja az `ApplicationWindow`-n (és így a
-    `main.py` modulszintű importjain) keresztül fut le a `main()`-ben
-    történő `QApplication(sys.argv)` hívás előtt; ne mozgasd ezt az
-    importot függvényen belülre / ne késleltesd.

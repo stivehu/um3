@@ -15,8 +15,8 @@ LOGIN_PATH = '/myuser/login'
 LOGIN_PAGE = '<html><head><meta name="csrf-token" content="%s"></head><body></body></html>' % CSRF_TOKEN
 TIMESTAMP_FORMAT = '%Y-%m-%d %H:%M:%S.%f'
 NOT_EXISTS_ENTRY = 'Not exists entry'
-RESULT_PAGE_TITLE = 'Eredmények'
-SCOREBOARD_PAGE_TITLE = 'Eredmény: %s %s'
+EVENT_NAME = 'Teszt verseny'
+RFID_NOT_FOUND_MESSAGE = 'No Item found with rfid %s'
 TIME_SERVER_HOLD_SECONDS = 6
 # a lefagyott szerver ennyi ideig tartja nyitva a kapcsolatot válasz nélkül (vagy a szerver leállításáig)
 STALLED_SERVER_HOLD_SECONDS = 10
@@ -173,7 +173,7 @@ def _send_double_encoded(handler, data):
 
 
 def _rfid_not_found(handler, rfid):
-    handler.send_http_exception(404, 'Not Found', 'No Item found with rfid %s' % rfid)
+    handler.send_http_exception(404, 'Not Found', RFID_NOT_FOUND_MESSAGE % rfid)
 
 
 def view_by_rfid(server, handler, query, form):
@@ -271,22 +271,18 @@ def gender_index(server, handler, query, form):
     handler.send_json(200, server.genders)
 
 
-def _html_page(title):
-    return '<html><head><meta charset="utf-8"><title>%s</title></head><body><h1>%s</h1></body></html>' % (title,
-                                                                                                         title)
+def event_data(server, handler, query, form):
+    handler.send_json(200, {'id': int(query['id']), 'eventName': EVENT_NAME})
 
 
-def result_page(server, handler, query, form):
-    handler.send_body(200, _html_page(RESULT_PAGE_TITLE), 'text/html; charset=UTF-8')
-
-
-def scoreboard_page(server, handler, query, form):
-    entry = _find_by_rfid(server, query['rfid'])
-    if entry is None:
-        handler.send_body(404, _html_page('Not Found'), 'text/html; charset=UTF-8')
-        return
-    title = SCOREBOARD_PAGE_TITLE % (entry['lastname'], entry['firstname'])
-    handler.send_body(200, _html_page(title), 'text/html; charset=UTF-8')
+def distance_data(server, handler, query, form):
+    # a timelaps /entry/get-distance-data válasza rajt előtt: a futam felvett rajtszámú nevezői
+    distance_name = _name_by_id(server.distances, form['distance_id'])
+    handler.send_json(200, [{'startnum': entry['startnum'], 'lastname': entry['lastname'],
+                             'firstname': entry['firstname'], 'nickname': None, 'team': False, 'started': False,
+                             'pickedUp': True, 'distances': distance_name, 'catshort': ''}
+                            for entry in server.timing_entries
+                            if entry['pickedUp'] and entry['distance'] == distance_name])
 
 
 def login_page(server, handler, query, form):
@@ -348,8 +344,8 @@ ROUTES = {
     ('GET', '/api/distance/index'): distance_index,
     ('GET', '/api/category/agegroup-index'): agegroup_index,
     ('GET', '/api/category/gender-index'): gender_index,
-    ('GET', '/entry/result'): result_page,
-    ('GET', '/entry/scoreboard'): scoreboard_page,
+    ('GET', '/api/otherdata/view'): event_data,
+    ('POST', '/entry/get-distance-data'): distance_data,
     ('GET', LOGIN_PATH): login_page,
     ('POST', LOGIN_PATH): login,
     ('GET', '/user/admin/index'): admin_index,

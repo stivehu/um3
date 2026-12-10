@@ -48,16 +48,16 @@ def test_create_entry_timestamp_from_rfid_with_event_uuid(mocker):
            '&event_uuid=3f2c9a4e-1b7d-4c2a-9e5f-0a1b2c3d4e5f'
 
 
-def test_get_result_url(mocker):
+def test_get_distance_data_url(mocker):
     mocker.patch('src.models.SettingsModel.SettingsModel.get_server_ip', return_value="192.168.0.115")
     remoteApiModel = RemoteApiModel()
-    assert remoteApiModel.get_result_url() == 'http://192.168.0.115/entry/result'
+    assert remoteApiModel.get_distance_data_url() == 'http://192.168.0.115/entry/get-distance-data'
 
 
-def test_get_scoreboard_url(mocker):
+def test_get_event_data_url(mocker):
     mocker.patch('src.models.SettingsModel.SettingsModel.get_server_ip', return_value="192.168.0.115")
     remoteApiModel = RemoteApiModel()
-    assert remoteApiModel.get_scoreboard_url('ABCED') == 'http://192.168.0.115/entry/scoreboard?rfid=ABCED'
+    assert remoteApiModel.get_event_data_url() == 'http://192.168.0.115/api/otherdata/view?id=1'
 
 
 def test_sendAjaxRequest_returns_none_on_json_decode_error(mocker):

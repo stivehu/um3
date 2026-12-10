@@ -1,15 +1,53 @@
 from time import monotonic
 
-from PyQt6.QtCore import QEvent, Qt, QTimer, QUrl
-from PyQt6.QtWidgets import QApplication, QDialog, QWidget
+from PyQt6 import sip
+from PyQt6.QtCore import QEvent, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QBrush, QColor
+from PyQt6.QtWidgets import QApplication, QDialog, QHeaderView, QTableWidgetItem, QWidget
 
 from src.controller.WindowMixin import RfidReaderMixin, ResizeFontMixin
-from src.models.ResultModel import ResultModel
+from src.models.ResultModel import ResultModel, result_row_cells, scoreboard_detail_text
 from src.models.SettingsModel import SettingsModel
 from src.views.showresult.showresult import Ui_Form
 
 
 MS_PER_SECOND = 1000
+RESULT_COLUMNS = ['Absz', 'Kcs. hely', 'Kcs', 'Rajtszám', 'Név', 'Össz idő', 'Táv']
+NAME_COLUMN = 4
+NO_RESULT_TEXT = 'Nincs megjeleníthető eredmény'
+# a lista folyamatosan, pixelenként gördül; a beolvasott futóhoz gyorsabban, majd megáll
+SCROLL_TICK_MS = 40
+SCROLL_STEP_PX = 2
+SEEK_STEP_PX = 12
+# a lista végén ennyit áll, majd frissít és elölről kezdi
+END_PAUSE_MS = 5000
+# a chip levétele után ennyi idővel gördül tovább a lista
+RESUME_AFTER_REMOVAL_SECONDS = 3.0
+VISIBLE_ROWS = 15
+MIN_ROW_HEIGHT = 20
+ROW_FONT_RATIO = 0.55
+HEADER_BRUSH = QBrush(QColor('#4CAF50'))
+HEADER_TEXT_BRUSH = QBrush(QColor('white'))
+HIGHLIGHT_BRUSH = QBrush(QColor('#FFE082'))
+FETCH_WAIT_ON_CLOSE_MS = 6000
+
+# a futó lekérdezéseket az ablaktól függetlenül életben tartjuk: ha a főablakkal együtt az ablak is
+# törlődik, a még futó QThread megsemmisítése ("Destroyed while thread is still running") abort()-tal állna le
+_running_fetch_workers = []
+
+
+class ResultFetchWorker(QThread):
+    """Egy ResultModel-lekérdezést futtat háttérszálon, hogy a lassú vagy elérhetetlen
+    timing szerver ne fagyassza le a kijelzőt."""
+    fetched = pyqtSignal(object, object)
+
+    def __init__(self, fetch, parent=None):
+        super().__init__(parent)
+        self.__fetch = fetch
+
+    def run(self):
+        data, error = self.__fetch()
+        self.fetched.emit(data, error)
 
 
 class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
@@ -19,18 +57,47 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.ui.setupUi(self)
         self.__shown_rfid = None
         self.__shown_since = None
+        self.__removed_since = None
         self.__blocked_rfid = None
         self.__blocked_until = None
         self.__reading_rfid = False
         self.__read_worker = None
+        self.__fetching_board = False
+        self.__board = None
+        self.__row_by_runner = {}
+        self.__runner = None
+        self.__highlighted_row = None
+        self.__seek_value = None
+        self.__holding = False
         self.__closing = False
         self.__resultModel = ResultModel()
         self.__settings = SettingsModel()
+        self.initResultTable()
         self.connectSignalsSlots()
         self.initResize()
         self.initTimer()
         self.maximizeWindow()
-        self.showResultList()
+        self.__refreshBoard()
+
+    @property
+    def focused_rfid(self):
+        return self.__shown_rfid
+
+    def isHolding(self):
+        return self.__holding
+
+    def highlightedRow(self):
+        return self.__highlighted_row
+
+    def initResultTable(self):
+        table = self.ui.resultTable
+        table.setColumnCount(len(RESULT_COLUMNS))
+        table.setHorizontalHeaderLabels(RESULT_COLUMNS)
+        header = table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(NAME_COLUMN, QHeaderView.ResizeMode.Stretch)
+        table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        table.verticalHeader().setMinimumSectionSize(MIN_ROW_HEIGHT)
 
     def connectSignalsSlots(self):
         self.ui.closePushButton.clicked.connect(self.close)
@@ -46,7 +113,7 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             QApplication.instance().removeEventFilter(self)
             self.setWindowState(self.windowState() & ~Qt.WindowState.WindowFullScreen)
 
-    # a QWebEngineView a saját gyerek widgetjének adja az egéreseményeket, ezért alkalmazásszinten
+    # a táblázat a saját viewportjának adja az egéreseményeket, ezért alkalmazásszinten
     # figyeljük a dupla kattintást
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Type.MouseButtonDblClick and self.__isOwnWidget(obj):
@@ -61,6 +128,11 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.timer = QTimer()
         self.timer.timeout.connect(self.scanrfid)
         self.timer.start(self.__settings.get_chipcontroll_interval())
+        self.scrollTimer = QTimer()
+        self.scrollTimer.timeout.connect(self.scrollStep)
+        self.endPauseTimer = QTimer()
+        self.endPauseTimer.setSingleShot(True)
+        self.endPauseTimer.timeout.connect(self.__restartList)
 
     def maximizeWindow(self):
         if self.__settings.get_auto_maximize_opening_window() == True:
@@ -77,6 +149,19 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
             self.ui.statusBar.resizeEvent = self.resizeText
             self.ui.closePushButton.resizeEvent = self.resizeText
             self.ui.fullScreenPushButton.resizeEvent = self.resizeText
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.__resizeRows()
+
+    # a sorok magassága és betűmérete a kijelzőhöz igazodik: VISIBLE_ROWS sor fér ki egyszerre
+    def __resizeRows(self):
+        table = self.ui.resultTable
+        row_height = max(MIN_ROW_HEIGHT, table.viewport().height() // VISIBLE_ROWS)
+        font = table.font()
+        font.setPixelSize(max(1, int(row_height * ROW_FONT_RATIO)))
+        table.setFont(font)
+        table.verticalHeader().setDefaultSectionSize(row_height)
 
     def scanrfid(self):
         if self.__reading_rfid:
@@ -95,44 +180,217 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
     def handleRfid(self, rfid):
         now = monotonic()
         if rfid is None:
-            if self.__shown_rfid is not None and self.__shownFor(now) >= self.__minDisplaySeconds():
-                self.showResultList()
+            if self.__shown_rfid is None:
+                return
+            if self.__removed_since is None:
+                self.__removed_since = now
+            elif now - self.__removed_since >= RESUME_AFTER_REMOVAL_SECONDS:
+                self.resumeScrolling()
             return
         if rfid == self.__blocked_rfid and now < self.__blocked_until:
             return
         if rfid != self.__shown_rfid:
-            self.showScoreboard(rfid)
+            self.showRunner(rfid)
             return
-        shown_for = self.__shownFor(now)
+        self.__removed_since = None
+        shown_for = now - self.__shown_since
         if shown_for >= self.__maxDisplaySeconds():
             self.__blocked_rfid = rfid
             self.__blocked_until = now + shown_for
-            self.showResultList()
-
-    def __shownFor(self, now):
-        return now - self.__shown_since
-
-    def __minDisplaySeconds(self):
-        return self.__settings.get_chipcontroll_wait_after_read() / MS_PER_SECOND
+            self.resumeScrolling()
 
     def __maxDisplaySeconds(self):
         return self.__settings.get_show_result_max_display_time() / MS_PER_SECOND
 
-    def showResultList(self):
-        self.__shown_rfid = None
-        self.__shown_since = None
-        self.ui.webView.setUrl(QUrl(self.__resultModel.get_result_url()))
-
-    def showScoreboard(self, rfid):
+    # a lista tovább gördül, amíg a futó adatai megérkeznek, utána odagördül hozzá és megáll
+    def showRunner(self, rfid):
         self.__shown_rfid = rfid
         self.__shown_since = monotonic()
-        self.ui.webView.setUrl(QUrl(self.__resultModel.get_scoreboard_url(rfid)))
+        self.__removed_since = None
+        self.__clearRunner()
+        self.__startScrolling()
+        self.__fetchAsync(lambda: self.__resultModel.fetch_scoreboard(rfid),
+                          lambda data, error: self.__onScoreboardFetched(rfid, data, error))
+
+    def resumeScrolling(self):
+        self.__shown_rfid = None
+        self.__shown_since = None
+        self.__removed_since = None
+        self.__clearRunner()
+        self.__startScrolling()
+
+    def __clearRunner(self):
+        self.__runner = None
+        self.__seek_value = None
+        self.__holding = False
+        self.__setHighlight(None)
+        self.ui.detailLabel.setText('')
+
+    def __startScrolling(self):
+        self.endPauseTimer.stop()
+        self.scrollTimer.start(SCROLL_TICK_MS)
+
+    def __hold(self):
+        self.__holding = True
+        self.__seek_value = None
+        self.scrollTimer.stop()
+        self.endPauseTimer.stop()
+
+    def scrollStep(self):
+        if self.__holding:
+            return
+        scroll_bar = self.ui.resultTable.verticalScrollBar()
+        if self.__seek_value is not None:
+            distance = self.__seek_value - scroll_bar.value()
+            if abs(distance) <= SEEK_STEP_PX:
+                scroll_bar.setValue(self.__seek_value)
+                self.__hold()
+                return
+            scroll_bar.setValue(scroll_bar.value() + (SEEK_STEP_PX if distance > 0 else -SEEK_STEP_PX))
+            return
+        if scroll_bar.value() >= scroll_bar.maximum():
+            self.scrollTimer.stop()
+            self.endPauseTimer.start(END_PAUSE_MS)
+            return
+        scroll_bar.setValue(scroll_bar.value() + SCROLL_STEP_PX)
+
+    def __restartList(self):
+        if self.__closing or self.__runner is not None:
+            return
+        self.__refreshBoard()
+
+    def __refreshBoard(self):
+        if self.__fetching_board:
+            return
+        self.__fetching_board = True
+        self.__fetchAsync(self.__resultModel.fetch_result_board, self.__onBoardFetched)
+
+    def __onBoardFetched(self, board, error):
+        self.__fetching_board = False
+        if board is None:
+            self.ui.statusBar.setText(error)
+            if self.__board is None:
+                self.ui.eventLabel.setText(error)
+        else:
+            self.__board = board
+            self.__renderBoard()
+        if self.__runner is not None:
+            self.__focusRunner()
+            return
+        if self.__shown_rfid is None:
+            self.ui.resultTable.verticalScrollBar().setValue(0)
+            self.__startScrolling()
+
+    def __visibleDistances(self):
+        return [distance for distance in self.__board['distances'] if distance['rows']]
+
+    def __renderBoard(self):
+        table = self.ui.resultTable
+        self.__highlighted_row = None
+        self.__row_by_runner = {}
+        table.setRowCount(0)
+        self.ui.eventLabel.setText(self.__board.get('eventName') or '')
+        distances = self.__visibleDistances()
+        if not distances:
+            self.__addSpanningRow(NO_RESULT_TEXT)
+        for distance in distances:
+            self.__addSpanningRow(distance['name'])
+            for position, row in enumerate(distance['rows'], start=1):
+                self.__addRunnerRow(distance['name'], row, position)
+        self.__resizeRows()
+
+    def __addSpanningRow(self, text):
+        table = self.ui.resultTable
+        row_index = table.rowCount()
+        table.insertRow(row_index)
+        item = QTableWidgetItem(text)
+        font = item.font()
+        font.setBold(True)
+        item.setFont(font)
+        item.setBackground(HEADER_BRUSH)
+        item.setForeground(HEADER_TEXT_BRUSH)
+        table.setItem(row_index, 0, item)
+        table.setSpan(row_index, 0, 1, len(RESULT_COLUMNS))
+
+    def __addRunnerRow(self, distance_name, row, position):
+        table = self.ui.resultTable
+        row_index = table.rowCount()
+        table.insertRow(row_index)
+        for column, text in enumerate(result_row_cells(row, position)):
+            table.setItem(row_index, column, QTableWidgetItem(text))
+        if row.get('team'):
+            table.item(row_index, NAME_COLUMN).setToolTip(row.get('firstname') or '')
+        self.__row_by_runner[(distance_name, str(row.get('startnum')))] = row_index
+
+    def __onScoreboardFetched(self, rfid, data, error):
+        if rfid != self.__shown_rfid:
+            return
+        if data is None:
+            self.ui.detailLabel.setText(error)
+            self.__hold()
+            return
+        self.__runner = data
+        self.ui.detailLabel.setText(scoreboard_detail_text(data))
+        self.__focusRunner()
+
+    def __focusRunner(self):
+        row = self.__row_by_runner.get((self.__runner.get('distanceName'), str(self.__runner.get('startnum'))))
+        self.__setHighlight(row)
+        if row is None:
+            self.__hold()
+            return
+        self.__holding = False
+        self.__seek_value = self.__centeredScrollValue(row)
+        self.__startScrolling()
+
+    def __centeredScrollValue(self, row):
+        table = self.ui.resultTable
+        scroll_bar = table.verticalScrollBar()
+        row_top = table.rowViewportPosition(row) + scroll_bar.value()
+        value = row_top - (table.viewport().height() - table.rowHeight(row)) // 2
+        return max(scroll_bar.minimum(), min(scroll_bar.maximum(), value))
+
+    def __setHighlight(self, row):
+        if self.__highlighted_row is not None:
+            self.__paintRow(self.__highlighted_row, QBrush())
+        self.__highlighted_row = row
+        if row is not None:
+            self.__paintRow(row, HIGHLIGHT_BRUSH)
+
+    def __paintRow(self, row, brush):
+        table = self.ui.resultTable
+        for column in range(table.columnCount()):
+            item = table.item(row, column)
+            if item is not None:
+                item.setBackground(brush)
+
+    def __fetchAsync(self, fetch, on_fetched):
+        worker = ResultFetchWorker(fetch)
+        _running_fetch_workers.append(worker)
+
+        def _unregister():
+            if worker in _running_fetch_workers:
+                _running_fetch_workers.remove(worker)
+
+        # a főablakkal együtt (closeEvent nélkül) törölt ablakhoz is megérkezhet a válasz
+        def _on_fetched(data, error):
+            if not self.__closing and not sip.isdeleted(self):
+                on_fetched(data, error)
+
+        worker.fetched.connect(_on_fetched)
+        worker.finished.connect(_unregister)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
 
     def closeEvent(self, event):
         self.__closing = True
         QApplication.instance().removeEventFilter(self)
         self.timer.stop()
+        self.scrollTimer.stop()
+        self.endPauseTimer.stop()
         if self.__read_worker is not None and self.__read_worker.isRunning():
             self.__read_worker.wait(6000)
+        for worker in list(_running_fetch_workers):
+            worker.wait(FETCH_WAIT_ON_CLOSE_MS)
         self.parent().show()
         self.close()

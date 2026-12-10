@@ -10,6 +10,8 @@ import json
 # a nevezési oldal (akár interneten) lassabb lehet, de nem válaszoló szerver ne fagyassza le a pultot
 LOGIN_TIMEOUT_SECONDS = 5
 NO_CSRF_TOKEN_ERROR = "No CSRF token on the login page"
+# a timelaps Otherdata::MAIN_ID: a verseny adatai (pl. neve) egyetlen sorban
+EVENT_DATA_ID = 1
 
 
 class RemoteApiModel(object):
@@ -61,11 +63,12 @@ class RemoteApiModel(object):
     def get_create_entry_link(self):
         return "http://{server}/api/entry/create".format(server=self.__server)
 
-    def get_result_url(self):
-        return "http://{server}/entry/result".format(server=self.__server)
+    def get_distance_data_url(self):
+        return "http://{server}/entry/get-distance-data".format(server=self.__server)
 
-    def get_scoreboard_url(self, rfid):
-        return "http://{server}/entry/scoreboard?{query}".format(server=self.__server, query=urlencode({'rfid': rfid}))
+    def get_event_data_url(self):
+        return "http://{server}/api/otherdata/view?{query}".format(server=self.__server,
+                                                                   query=urlencode({'id': EVENT_DATA_ID}))
 
     def get_entry_from_startnum(self, startnum):
         return "{server}/api/entry/view-from-startnum?{query}".format(

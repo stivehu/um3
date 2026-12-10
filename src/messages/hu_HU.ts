@@ -116,11 +116,6 @@
     </message>
     <message>
         <location filename="../views/showresult/showresult.ui" line="0" />
-        <source>about:blank</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="../views/showresult/showresult.ui" line="0" />
         <source>Full screen</source>
         <translation>Teljes képernyő</translation>
     </message>

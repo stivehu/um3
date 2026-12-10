@@ -25,7 +25,6 @@ if get_qt_plugins_paths:
     for plugin_name in (
          "accessible",
          "iconengines",
-         "webview",
         # "platforminputcontexts",
         # "xcbglintegrations",
         # "egldeviceintegrations",
@@ -43,9 +42,10 @@ include_files += [
 
 
 # a Qt 6.12 legalább 14.40-es MSVC runtime-ot igényel; a gépen lévő régebbi
-# MSVCP140.dll mellett a QtWebEngine (Eredmény kijelző) hozzáférési hibával leáll
-build_exe_options = {"excludes": ["tkinter"], "include_files": include_files, "optimize": 2,
-                     "include_msvcr": True}
+# MSVCP140.dll mellett hozzáférési hibával leáll
+# az Eredmény kijelző natív Qt nézet: a QtWebEngine (Chromium) nem kerülhet a buildbe
+build_exe_options = {"excludes": ["tkinter", "PyQt6.QtWebEngineCore", "PyQt6.QtWebEngineWidgets"],
+                     "include_files": include_files, "optimize": 2, "include_msvcr": True}
 bdist_msi_options = {
     "all_users": True
 }

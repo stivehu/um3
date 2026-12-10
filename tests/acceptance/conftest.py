@@ -5,7 +5,6 @@ from PyQt6 import QtCore
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import QApplication
 
-# A QtWebEngineWidgets-et (ShowResultWindow) a QApplication előtt kell importálni.
 from src.controller.ApplicationWindow import ApplicationWindow
 from tests.acceptance.fake_reader import FakeRfidReader
 from tests.acceptance.fake_server import FakeRaceServer
