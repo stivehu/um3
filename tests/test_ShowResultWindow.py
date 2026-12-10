@@ -1,4 +1,9 @@
+import os
+import subprocess
+import sys
+import textwrap
 import time
+from pathlib import Path
 
 import pytest, pytest_mock
 from PyQt6 import QtCore
@@ -250,3 +255,67 @@ def test_double_click_exits_full_screen_and_shows_buttons(qtbot):
     assert not window.ui.fullScreenPushButton.isHidden()
     assert not window.ui.closePushButton.isHidden()
     window.close()
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+WEBENGINE_TIMEOUT_SECONDS = 60
+
+
+def test_web_view_renders_page_in_separate_process_without_crashing(tmp_path):
+    # Windows alatt az Eredmény kijelző megnyílik, majd az egész program leáll:
+    # a QWebEngineView renderelő folyamata (Chromium) végzetes hibával elhasalhat,
+    # ami a teljes processzt viszi magával, ezért külön processzben, valódi
+    # oldalbetöltéssel és futó RFID-időzítővel teszteljük.
+    script = tmp_path / "show_result_smoke.py"
+    script.write_text(textwrap.dedent("""
+        import sys
+
+        from PyQt6.QtCore import QTimer
+        from PyQt6.QtWidgets import QApplication
+
+        from src.controller.ApplicationWindow import ApplicationWindow
+
+        EXIT_OK = 0
+        EXIT_RENDER_PROCESS_TERMINATED = 3
+        EXIT_TIMEOUT = 4
+        KEEP_ALIVE_AFTER_LOAD_MS = 3000
+        TIMEOUT_MS = 45000
+
+        app = QApplication(sys.argv)
+        main_window = ApplicationWindow()
+        main_window.show()
+        main_window.actionShowResultPushButton()
+        web_view = main_window.showResultWindow.ui.webView
+
+
+        # az eredménylista (elérhetetlen szerver) betöltése megszakad/bukik,
+        # csak a saját oldalunk sikeres betöltése számít
+        def on_load_finished(ok):
+            if not ok:
+                return
+            QTimer.singleShot(KEEP_ALIVE_AFTER_LOAD_MS, lambda: app.exit(EXIT_OK))
+
+
+        def on_render_process_terminated(status, exit_code):
+            print(f"render process terminated: {status} {exit_code}", file=sys.stderr)
+            app.exit(EXIT_RENDER_PROCESS_TERMINATED)
+
+
+        web_view.page().renderProcessTerminated.connect(on_render_process_terminated)
+        web_view.loadFinished.connect(on_load_finished)
+        web_view.setHtml("<html><body><h1>um3</h1></body></html>")
+        QTimer.singleShot(TIMEOUT_MS, lambda: app.exit(EXIT_TIMEOUT))
+        sys.exit(app.exec())
+    """))
+
+    env = dict(os.environ, PYTHONPATH=str(REPO_ROOT))
+    result = subprocess.run(
+        [sys.executable, str(script)],
+        capture_output=True,
+        text=True,
+        timeout=WEBENGINE_TIMEOUT_SECONDS,
+        cwd=str(tmp_path),
+        env=env,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr

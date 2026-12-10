@@ -34,6 +34,13 @@ jobs:
       - name: Build executable
         run: python setup.py build
 
+      - name: Check frozen build contents
+        env:
+          UM3_FROZEN_BUILD_DIR: build
+        run: |
+          pip install pytest pytest-cov pytest-mock pytest-qt
+          pytest tests/test_frozen_build.py
+
       - name: Build MSI installer
         run: python setup.py bdist_msi
 
