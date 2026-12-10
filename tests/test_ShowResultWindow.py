@@ -2,7 +2,7 @@ import sys
 import time
 
 import pytest, pytest_mock
-from PyQt6 import QtCore
+from PyQt6 import QtCore, QtGui
 
 from src.controller.ApplicationWindow import ApplicationWindow
 from src.controller import ShowResultWindow as show_result_module
@@ -159,6 +159,24 @@ def test_rfid_read_shows_runner_details_and_highlights_row(qtbot, mocker, open_w
     assert window.focused_rfid == RFID
     assert window.highlightedRow() == ELEK_ROW
     assert 'Idő: 00:03:20' in window.ui.detailLabel.text()
+    window.close()
+
+
+NARROW_WINDOW_WIDTH = 600
+
+
+def test_runner_details_fit_into_window_width(qtbot, open_window):
+    window = open_window()
+    window.resize(NARROW_WINDOW_WIDTH, TALL_WINDOW_HEIGHT)
+    qtbot.waitUntil(lambda: window.ui.resultTable.rowCount() == 5, timeout=FETCH_TIMEOUT_MS)
+
+    window.showRunner(RFID)
+    qtbot.waitUntil(lambda: shows_runner(window, RFID), timeout=FETCH_TIMEOUT_MS)
+
+    label = window.ui.detailLabel
+    metrics = QtGui.QFontMetrics(label.font())
+    widest_line = max(metrics.horizontalAdvance(line) for line in label.text().split('\n'))
+    assert widest_line <= window.ui.resultTable.width()
     window.close()
 
 

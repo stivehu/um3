@@ -141,15 +141,19 @@ visszaadja a szülő ablakot.
   kioszk-képernyőként
   - a `ResultModel.fetch_result_board()` minden (soros) futamát egyetlen
     `resultTable`-be teszi (futamonként zöld, teljes szélességű fejlécsor),
-    `VISIBLE_ROWS` sor fér ki egyszerre, a betű a sormagassághoz igazodik
+    `VISIBLE_ROWS` sor fér ki egyszerre, a betű a sormagassághoz igazodik;
+    a tábla fölötti `distanceLabel` a legfelső látható sor futamát mutatja
+    (`__updateDistanceLabel`, a scrollbar `valueChanged`-re)
   - a `scrollTimer` `SCROLL_TICK_MS`-onként `SCROLL_STEP_PX`-szel görgeti
     (`scrollStep()`); a lista végén `END_PAUSE_MS`-ig áll, majd újra lekéri a
     listát és elölről kezdi
   - chip olvasásakor nincs oldalváltás (`showRunner(rfid)`): a lista tovább
     gördül, amíg a `ResultModel.fetch_scoreboard(rfid)` válasza megérkezik, majd
-    `SEEK_STEP_PX`-es lépésekkel a futó sorához (futam neve + rajtszám) gördül,
+    `SEEK_STEP_PX`-es lépésekkel a futó sorához (futam neve + rajtszám) gördül
+    (`SEEK_JUMP_SCREENS` képernyőnél messzebbről előbb odaugrik),
     középre hozza, kiemeli, és megáll (`isHolding()`); a `detailLabel` mutatja
-    a futó adatait és helyezéseit (`scoreboard_detail_text`). Ha a futó nincs
+    a futó adatait és helyezéseit (`scoreboard_detail_text`), a betűt a tábla
+    szélességébe kicsinyítve (`__fitDetailFont`, `MIN_DETAIL_POINT_SIZE`-ig). Ha a futó nincs
     a listán (nem vette fel a rajtszámát) vagy a chip ismeretlen (a szerver
     üzenete), a lista helyben áll meg. A késve érkező, már nem mutatott chiphez
     tartozó válasz elveszik
@@ -159,7 +163,8 @@ visszaadja a szülő ablakot.
     továbbgördül, és az adott chipet ugyanannyi ideig nem mutatja újra
     (`__blocked_rfid`/`__blocked_until`); más chip közben megjeleníthető
   - a letöltés `ResultFetchWorker` (QThread) háttérszálon fut, a
-    `closeEvent` megvárja
+    `closeEvent` megvárja; Esc-re a `reject()` bezárja (nem csak elrejti) az
+    ablakot, így az időzítők leállnak
   - `setFullScreen(self, enabled)` — a checkable "Teljes képernyő" gomb
     (`fullScreenPushButton`) be/ki kapcsolja a `WindowFullScreen` állapotot
     és teljes képernyőn elrejti a (egyforma méretű) gombokat; ilyenkor

@@ -2,7 +2,7 @@ from time import monotonic
 
 from PyQt6 import sip
 from PyQt6.QtCore import QEvent, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor
+from PyQt6.QtGui import QBrush, QColor, QFontMetrics
 from PyQt6.QtWidgets import QApplication, QDialog, QHeaderView, QTableWidgetItem, QWidget
 
 from src.controller.WindowMixin import RfidReaderMixin, ResizeFontMixin
@@ -32,6 +32,7 @@ HEADER_BRUSH = QBrush(QColor('#4CAF50'))
 HEADER_TEXT_BRUSH = QBrush(QColor('white'))
 HIGHLIGHT_BRUSH = QBrush(QColor('#FFE082'))
 FETCH_WAIT_ON_CLOSE_MS = 6000
+MIN_DETAIL_POINT_SIZE = 8
 
 # a futó lekérdezéseket az ablaktól függetlenül életben tartjuk: ha a főablakkal együtt az ablak is
 # törlődik, a még futó QThread megsemmisítése ("Destroyed while thread is still running") abort()-tal állna le
@@ -57,6 +58,7 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         super(ShowResultWindow, self).__init__(parent)
         self.ui = Ui_Form()
         self.ui.setupUi(self)
+        self.__detail_point_size = self.ui.detailLabel.font().pointSize()
         self.__shown_rfid = None
         self.__shown_since = None
         self.__removed_since = None
@@ -157,6 +159,7 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.__resizeRows()
+        self.__fitDetailFont()
 
     # a sorok magassága és betűmérete a kijelzőhöz igazodik: VISIBLE_ROWS sor fér ki egyszerre
     def __resizeRows(self):
@@ -228,7 +231,7 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.__seek_value = None
         self.__holding = False
         self.__setHighlight(None)
-        self.ui.detailLabel.setText('')
+        self.__setDetailText('')
 
     def __startScrolling(self):
         self.endPauseTimer.stop()
@@ -348,11 +351,11 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         if rfid != self.__shown_rfid:
             return
         if data is None:
-            self.ui.detailLabel.setText(error)
+            self.__setDetailText(error)
             self.__hold()
             return
         self.__runner = data
-        self.ui.detailLabel.setText(scoreboard_detail_text(data))
+        self.__setDetailText(scoreboard_detail_text(data))
         self.__focusRunner()
 
     def __focusRunner(self):
@@ -364,6 +367,22 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         self.__holding = False
         self.__seek_value = self.__centeredScrollValue(row)
         self.__startScrolling()
+
+    def __setDetailText(self, text):
+        self.ui.detailLabel.setText(text)
+        self.__fitDetailFont()
+
+    # a hosszú helyezés-sor nagy betűvel kilógna az ablakból: addig kicsinyít, amíg a tábla szélességébe fér
+    def __fitDetailFont(self):
+        label = self.ui.detailLabel
+        lines = label.text().split('\n')
+        available = self.ui.resultTable.width()
+        font = label.font()
+        font.setPointSize(self.__detail_point_size)
+        while font.pointSize() > MIN_DETAIL_POINT_SIZE and \
+                max(QFontMetrics(font).horizontalAdvance(line) for line in lines) > available:
+            font.setPointSize(font.pointSize() - 1)
+        label.setFont(font)
 
     def __centeredScrollValue(self, row):
         table = self.ui.resultTable
