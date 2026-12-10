@@ -306,7 +306,7 @@ def test_web_view_renders_page_in_separate_process_without_crashing(tmp_path):
         web_view.setHtml("<html><body><h1>um3</h1></body></html>")
         QTimer.singleShot(TIMEOUT_MS, lambda: app.exit(EXIT_TIMEOUT))
         sys.exit(app.exec())
-    """))
+    """), encoding='utf-8')
 
     env = dict(os.environ, PYTHONPATH=str(REPO_ROOT))
     result = subprocess.run(
