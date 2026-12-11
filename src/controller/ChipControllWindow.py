@@ -1,14 +1,14 @@
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import (QDialog)
 
-from src.controller.WindowMixin import RfidReaderMixin, ResizeFontMixin
+from src.controller.WindowMixin import CloseOnEscapeMixin, RfidReaderMixin, ResizeFontMixin
 from src.models.EntrypickupModel import EntrypickupModel
 from src.models.MyJson import MyJson
 from src.models.SettingsModel import SettingsModel
 from src.views.chipcontroll.chipcontroll import Ui_Form
 
 
-class ChipControllWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
+class ChipControllWindow(CloseOnEscapeMixin, QDialog, RfidReaderMixin, ResizeFontMixin):
     def __init__(self, parent=None):
         super(ChipControllWindow, self).__init__(parent)
         self.ui = Ui_Form()

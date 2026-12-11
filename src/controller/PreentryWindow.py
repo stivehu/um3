@@ -5,7 +5,7 @@ from PyQt6.QtCore import *
 from PyQt6.QtGui import *
 from PyQt6.QtWidgets import *
 
-from src.controller.WindowMixin import RfidReaderMixin, ResizeFontMixin
+from src.controller.WindowMixin import CloseOnEscapeMixin, RfidReaderMixin, ResizeFontMixin
 from src.models.AgegroupModel import AgegroupModel
 from src.models.DistanceModel import DistanceModel
 from src.models.EnrtyModel import EntryModel
@@ -30,7 +30,7 @@ if os.environ.get('UM3_DEBUG_RFID') and not _debug_logger.handlers:
     _debug_logger.debug("=== debug log started, pid=%s ===", os.getpid())
 
 
-class PreentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
+class PreentryWindow(CloseOnEscapeMixin, QDialog, RfidReaderMixin, ResizeFontMixin):
     # A navigációs sor széles: 40-es osztónál a betűméret gyorsabban nő, mint az
     # ablak, így a minimális szélesség miatt végtelen nagyításba fut.
     FONT_RESIZE_DIVISOR = 64

@@ -47,6 +47,10 @@ visszaadja a szülő ablakot.
     ablak méretezéséhez a betűméretet számoló közös logika
   - `ResizeFontMixin._resizeCloseButtonFont(self)` — a Bezárás gomb
     betűmérete `_resizeFont(80, 10)`-zel (kisebb, fix méret)
+  - `CloseOnEscapeMixin.reject(self)` — Esc-re `close()`-t hív: a
+    `QDialog.reject()` closeEvent nélkül csak elrejtené az ablakot, így a
+    closeEvent-ben visszahozott főablak rejtve maradna. Minden almenü-ablak a
+    `QDialog` **előtt** örökli (különben a `QDialog.reject()` fut)
 - `ApplicationWindow` — fő hub, megnyitja az almenüket
   - `readRfid(self)` — nem blokkoló: `_readTidAsync`-kal háttérszálon indítja
     az RFID olvasást és azonnal visszatér; az eredményt `__onRfidRead`
@@ -163,8 +167,8 @@ visszaadja a szülő ablakot.
     továbbgördül, és az adott chipet ugyanannyi ideig nem mutatja újra
     (`__blocked_rfid`/`__blocked_until`); más chip közben megjeleníthető
   - a letöltés `ResultFetchWorker` (QThread) háttérszálon fut, a
-    `closeEvent` megvárja; Esc-re a `reject()` bezárja (nem csak elrejti) az
-    ablakot, így az időzítők leállnak
+    `closeEvent` megvárja; Esc-re a `CloseOnEscapeMixin` bezárja (nem csak
+    elrejti) az ablakot, így az időzítők leállnak
   - `setFullScreen(self, enabled)` — a checkable "Teljes képernyő" gomb
     (`fullScreenPushButton`) be/ki kapcsolja a `WindowFullScreen` állapotot
     és teljes képernyőn elrejti a (egyforma méretű) gombokat; ilyenkor

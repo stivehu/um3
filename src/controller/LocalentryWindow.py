@@ -2,7 +2,7 @@ from PyQt6.QtCore import *
 from PyQt6.QtGui import *
 from PyQt6.QtWidgets import *
 
-from src.controller.WindowMixin import RfidReaderMixin, ResizeFontMixin
+from src.controller.WindowMixin import CloseOnEscapeMixin, RfidReaderMixin, ResizeFontMixin
 from src.models.AgegroupModel import AgegroupModel
 from src.models.DistanceModel import DistanceModel
 from src.models.EnrtyModel import EntryModel
@@ -12,7 +12,7 @@ from src.models.SettingsModel import SettingsModel
 from src.views.localentry.localentry import Ui_Form
 
 
-class LocalentryWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
+class LocalentryWindow(CloseOnEscapeMixin, QDialog, RfidReaderMixin, ResizeFontMixin):
     def __init__(self, parent=None):
         super(LocalentryWindow, self).__init__(parent)
         self.ui = Ui_Form()

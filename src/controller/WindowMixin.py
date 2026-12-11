@@ -83,6 +83,14 @@ class RfidReaderMixin:
         return worker
 
 
+class CloseOnEscapeMixin:
+    # Esc-re a QDialog.reject() closeEvent nélkül csak elrejtené az ablakot,
+    # így a closeEvent-ben újra megjelenített főablak rejtve maradna.
+    # A QDialog előtt kell örökölni, hogy ez a reject() fusson.
+    def reject(self):
+        self.close()
+
+
 class ResizeFontMixin:
     def _resizeFont(self, divisor=40, default_size=14):
         width = self.rect().width() // divisor

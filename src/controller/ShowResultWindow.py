@@ -5,7 +5,7 @@ from PyQt6.QtCore import QEvent, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QFontMetrics
 from PyQt6.QtWidgets import QApplication, QDialog, QHeaderView, QTableWidgetItem, QWidget
 
-from src.controller.WindowMixin import RfidReaderMixin, ResizeFontMixin
+from src.controller.WindowMixin import CloseOnEscapeMixin, RfidReaderMixin, ResizeFontMixin
 from src.models.ResultModel import ResultModel, result_row_cells, scoreboard_detail_text
 from src.models.SettingsModel import SettingsModel
 from src.views.showresult.showresult import Ui_Form
@@ -53,7 +53,7 @@ class ResultFetchWorker(QThread):
         self.fetched.emit(data, error)
 
 
-class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
+class ShowResultWindow(CloseOnEscapeMixin, QDialog, RfidReaderMixin, ResizeFontMixin):
     def __init__(self, parent=None):
         super(ShowResultWindow, self).__init__(parent)
         self.ui = Ui_Form()
@@ -422,10 +422,6 @@ class ShowResultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
         worker.finished.connect(_unregister)
         worker.finished.connect(worker.deleteLater)
         worker.start()
-
-    # Esc-re a QDialog csak elrejtené az ablakot, az időzítők a háttérben futnának tovább
-    def reject(self):
-        self.close()
 
     def closeEvent(self, event):
         self.__closing = True

@@ -1,7 +1,7 @@
 from PyQt6.QtGui import QFont, QFontMetrics
 from PyQt6.QtWidgets import QDialog
 
-from src.controller.WindowMixin import RfidReaderMixin, ResizeFontMixin
+from src.controller.WindowMixin import CloseOnEscapeMixin, RfidReaderMixin, ResizeFontMixin
 from src.models.EntrypickupModel import EntrypickupModel
 from src.models.MyJson import MyJson
 from src.models.SettingsModel import SettingsModel
@@ -16,7 +16,7 @@ LINE_EDIT_NAMES = ['startnumLineEdit', 'pickedupLineEdit', 'lastnameLineEdit', '
                    'distanceLineEdit', 'genderLineEdit', 'agegroupLineEdit']
 
 
-class EntrypickupWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
+class EntrypickupWindow(CloseOnEscapeMixin, QDialog, RfidReaderMixin, ResizeFontMixin):
     def __init__(self, parent=None):
         super(EntrypickupWindow, self).__init__(parent)
         self.ui = Ui_Form()

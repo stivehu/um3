@@ -4,7 +4,7 @@ from PyQt6.QtCore import QTimer, QCoreApplication
 from PyQt6.QtWidgets import (QDialog)
 
 from src.Timesync.src.TimeClient import TimeClient
-from src.controller.WindowMixin import RfidReaderMixin, ResizeFontMixin
+from src.controller.WindowMixin import CloseOnEscapeMixin, RfidReaderMixin, ResizeFontMixin
 from src.models.EntrypickupModel import EntrypickupModel
 from src.models.MyJson import MyJson
 from src.models.OfflineResultModel import OfflineResultModel
@@ -12,7 +12,7 @@ from src.models.SettingsModel import SettingsModel
 from src.views.sendresult.sendresult import Ui_sendresultForm
 
 
-class SendresultWindow(QDialog, RfidReaderMixin, ResizeFontMixin):
+class SendresultWindow(CloseOnEscapeMixin, QDialog, RfidReaderMixin, ResizeFontMixin):
     ERROR_STATUS_STYLE = "font-weight: bold; color: red"
     WARNING_STATUS_STYLE = "font-weight: bold; color: #b58900"
     OFFLINE_TITLE_STYLE = "QGroupBox::title { color: red; font-weight: bold }"

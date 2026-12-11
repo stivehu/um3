@@ -3,14 +3,14 @@ import sys
 from PyQt6.QtCore import *
 from PyQt6.QtWidgets import *
 
-from src.controller.WindowMixin import RfidReaderMixin
+from src.controller.WindowMixin import CloseOnEscapeMixin, RfidReaderMixin
 from src.models.EnrtyModel import EntryModel
 from src.models.IntheboxModel import IntheboxModel
 from src.models.SettingsModel import SettingsModel
 from src.views.showinthebox.showinthebox import Ui_ShowintheboxForm
 
 
-class ShowInTheBoxesWindow(QDialog, RfidReaderMixin):
+class ShowInTheBoxesWindow(CloseOnEscapeMixin, QDialog, RfidReaderMixin):
     def __init__(self, parent=None):
         super(ShowInTheBoxesWindow, self).__init__(parent)
         self.ui = Ui_ShowintheboxForm()

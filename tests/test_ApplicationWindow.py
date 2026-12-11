@@ -5,6 +5,8 @@ from PyQt6 import QtCore
 
 from src.chafonrfid.Chafonrfid import Chafonrfid
 from src.controller.ApplicationWindow import ApplicationWindow
+from src.models.SettingsModel import SettingsModel
+from tests.fixtures.jsons import distances
 
 
 def test_action_entry_pickup_push_button(qtbot):
@@ -102,3 +104,28 @@ def test_resize_text_keeps_font_reasonable_on_wide_window(qtbot):
     widget.resizeText(None)
 
     assert widget.ui.localEntrypushButton.font().pointSize() <= MAX_BUTTON_FONT_SIZE_ON_SMALL_LAPTOP
+
+
+@pytest.mark.parametrize('button, window_attribute, server_response', [
+    ('sendresultPushButton', 'sendresultWindow', distances),
+    ('showResultPushButton', 'showResultWindow', distances),
+    ('inTheBoxesPushButton', 'showInTheBoxes', []),
+    ('entryPickupPushButton', 'entrypickupWindow', distances),
+    ('settingPushButton', 'settingsWindow', distances),
+    ('chipControllPushButton', 'chipControllWindow', distances),
+    ('localEntrypushButton', 'localentry', distances),
+    ('preEntryPushButton', 'preentry', distances),
+])
+def test_escape_in_child_window_shows_main_window(qtbot, mocker, button, window_attribute, server_response):
+    mocker.patch('src.models.RemoteApiModel.RemoteApiModel.sendAjaxRequest', return_value=server_response)
+    mocker.patch('src.controller.SendresultWindow.SettingsModel.get_result_send_mode',
+                 return_value=SettingsModel.RESULT_SEND_MODE_ONLINE)
+    widget = ApplicationWindow()
+    widget.show()
+    qtbot.mouseClick(getattr(widget.ui, button), QtCore.Qt.MouseButton.LeftButton)
+    window = getattr(widget, window_attribute)
+
+    qtbot.keyClick(window, QtCore.Qt.Key.Key_Escape)
+
+    assert not window.isVisible()
+    assert widget.isVisible()

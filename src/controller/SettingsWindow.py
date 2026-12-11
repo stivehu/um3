@@ -1,12 +1,12 @@
 from PyQt6.QtCore import QCoreApplication
 from PyQt6.QtWidgets import (QDialog, QFileDialog)
 
-from src.controller.WindowMixin import ResizeFontMixin
+from src.controller.WindowMixin import CloseOnEscapeMixin, ResizeFontMixin
 from src.models.SettingsModel import SettingsModel
 from src.views.settings.settings import Ui_Form
 
 
-class SettingsWindow(QDialog, ResizeFontMixin):
+class SettingsWindow(CloseOnEscapeMixin, QDialog, ResizeFontMixin):
     # A hosszú címkék miatt 40-es osztónál HD felbontáson vízszintesen görgetni kell.
     FONT_RESIZE_DIVISOR = 56
     OFFLINE_RESULT_FILE_FILTER = "CSV (*.csv)"
