@@ -192,6 +192,8 @@ visszaadja a szülő ablakot.
 
 ### `src/models/` — üzleti logika, Qt UI-mentes (kivéve `IntheboxModel`)
 - `SettingsModel` — `um.conf` wrapper `ConfigParser(interpolation=None)`-nel
+  (Windowson `%LOCALAPPDATA%\um3\um.conf`, a munkakönyvtárban — telepítve Program
+  Files — talált régit első induláskor oda mozgatja, jog híján másolja; máshol a munkakönyvtárban)
   (a jelszóban/URL-ben lehet `%`); `get_*`/`set_*`
   getter/setter párok, a setterek `self`-et adnak vissza (fluent), `save_config()`
   írja lemezre 0600 joggal (a nevezési oldal jelszava is benne lehet; a meglévő

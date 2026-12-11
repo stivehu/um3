@@ -1,8 +1,12 @@
 import os
+import shutil
 import sys
 from configparser import ConfigParser
 
 CONFIG_FILE = 'um.conf'
+# Windowson a telepítési mappa (Program Files) nem a felhasználó beállításainak helye
+WINDOWS_CONFIG_DIR_ENV = 'LOCALAPPDATA'
+WINDOWS_CONFIG_SUBDIR = 'um3'
 # a nevezési oldal jelszava is benne lehet: más felhasználó ne olvashassa
 CONFIG_FILE_MODE = 0o600
 
@@ -38,17 +42,41 @@ class SettingsModel(object):
         }
         for button in self.MAIN_WINDOW_BUTTONS:
             self.__config['DEFAULT'][self.MAIN_WINDOW_BUTTON_FLAG % button] = 'True'
-        self.__config.read(CONFIG_FILE)
+        self.__config_file = self.get_config_file_path()
+        if self.__config_file != CONFIG_FILE:
+            self.migrate_legacy_config(self.__config_file)
+        self.__config.read(self.__config_file)
+
+    @staticmethod
+    def get_config_file_path():
+        if sys.platform == "win32":
+            return os.path.join(os.environ[WINDOWS_CONFIG_DIR_ENV], WINDOWS_CONFIG_SUBDIR, CONFIG_FILE)
+        return CONFIG_FILE
+
+    @staticmethod
+    def migrate_legacy_config(config_file):
+        # a korábbi verziók a munkakönyvtárba (telepítve: Program Files) írták az um.conf-ot
+        if os.path.exists(config_file) or not os.path.exists(CONFIG_FILE):
+            return
+        os.makedirs(os.path.dirname(config_file), exist_ok=True)
+        try:
+            shutil.move(CONFIG_FILE, config_file)
+        except PermissionError:
+            # rendszergazdai jog nélkül a Program Files-ból nem törölhető: legalább a beállítások jöjjenek át
+            shutil.copyfile(CONFIG_FILE, config_file)
 
     def save_config(self):
+        config_dir = os.path.dirname(self.__config_file)
+        if config_dir:
+            os.makedirs(config_dir, exist_ok=True)
         # a meglévő fájl jogát a csonkolás és a jelszó kiírása előtt szűkítjük, az újat eleve így hozzuk létre
-        if os.path.exists(CONFIG_FILE):
+        if os.path.exists(self.__config_file):
             try:
-                os.chmod(CONFIG_FILE, CONFIG_FILE_MODE)
+                os.chmod(self.__config_file, CONFIG_FILE_MODE)
             except OSError:
                 # pl. FAT fájlrendszer vagy más felhasználó fájlja: a mentés ettől még sikerüljön
                 pass
-        fd = os.open(CONFIG_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, CONFIG_FILE_MODE)
+        fd = os.open(self.__config_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, CONFIG_FILE_MODE)
         with os.fdopen(fd, 'w') as configfile:
             self.__config.write(configfile)
 

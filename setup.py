@@ -47,7 +47,7 @@ include_files += [
 build_exe_options = {"excludes": ["tkinter", "PyQt6.QtWebEngineCore", "PyQt6.QtWebEngineWidgets"],
                      "include_files": include_files, "optimize": 2, "include_msvcr": True}
 # soha nem változhat: erről ismeri fel az MSI a korábbi verziót, és telepítés előtt eltávolítja
-# (a futás közben létrehozott um.conf-ot nem törli, azt nem az MSI telepítette)
+# (az um.conf a %LOCALAPPDATA%\um3 alatt van, azt nem az MSI telepítette, nem törli)
 UPGRADE_CODE = "{D1FB7187-1833-42C7-BB09-D2BDCEEC99A0}"
 bdist_msi_options = {
     "all_users": True,

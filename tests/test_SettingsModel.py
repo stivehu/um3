@@ -1,3 +1,4 @@
+import os
 import sys
 
 import pytest, pytest_mock
@@ -7,6 +8,61 @@ from src.models.SettingsModel import SettingsModel
 @pytest.fixture(autouse=True)
 def isolated_conf(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path / 'localappdata'))
+
+
+@pytest.fixture
+def on_windows(mocker, tmp_path):
+    mocker.patch.object(sys, 'platform', 'win32')
+    return tmp_path / 'localappdata' / 'um3' / 'um.conf'
+
+
+def test_config_is_saved_to_localappdata_on_windows(on_windows):
+    SettingsModel().set_server_ip('10.0.0.1').save_config()
+
+    assert on_windows.exists()
+    assert not os.path.exists('um.conf')
+    assert SettingsModel().get_server_ip() == '10.0.0.1'
+
+
+def test_legacy_config_is_moved_to_localappdata_on_windows(on_windows):
+    with open('um.conf', 'w') as config_file:
+        config_file.write('[DEFAULT]\nserverip = 10.0.0.2\n')
+
+    settings = SettingsModel()
+
+    assert settings.get_server_ip() == '10.0.0.2'
+    assert on_windows.exists()
+    assert not os.path.exists('um.conf')
+
+
+def test_legacy_config_is_copied_when_it_cannot_be_moved(on_windows, mocker):
+    with open('um.conf', 'w') as config_file:
+        config_file.write('[DEFAULT]\nserverip = 10.0.0.3\n')
+    mocker.patch('src.models.SettingsModel.shutil.move', side_effect=PermissionError)
+
+    settings = SettingsModel()
+
+    assert settings.get_server_ip() == '10.0.0.3'
+    assert on_windows.exists()
+
+
+def test_existing_localappdata_config_wins_over_legacy(on_windows):
+    on_windows.parent.mkdir(parents=True)
+    on_windows.write_text('[DEFAULT]\nserverip = 10.0.0.4\n')
+    with open('um.conf', 'w') as config_file:
+        config_file.write('[DEFAULT]\nserverip = 10.0.0.5\n')
+
+    assert SettingsModel().get_server_ip() == '10.0.0.4'
+    assert os.path.exists('um.conf')
+
+
+def test_config_stays_in_working_directory_on_linux(mocker):
+    mocker.patch.object(sys, 'platform', 'linux')
+
+    SettingsModel().save_config()
+
+    assert os.path.exists('um.conf')
 
 
 def test_settings_model():
