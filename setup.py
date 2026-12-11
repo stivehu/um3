@@ -46,8 +46,12 @@ include_files += [
 # az Eredmény kijelző natív Qt nézet: a QtWebEngine (Chromium) nem kerülhet a buildbe
 build_exe_options = {"excludes": ["tkinter", "PyQt6.QtWebEngineCore", "PyQt6.QtWebEngineWidgets"],
                      "include_files": include_files, "optimize": 2, "include_msvcr": True}
+# soha nem változhat: erről ismeri fel az MSI a korábbi verziót, és telepítés előtt eltávolítja
+# (a futás közben létrehozott um.conf-ot nem törli, azt nem az MSI telepítette)
+UPGRADE_CODE = "{D1FB7187-1833-42C7-BB09-D2BDCEEC99A0}"
 bdist_msi_options = {
-    "all_users": True
+    "all_users": True,
+    "upgrade_code": UPGRADE_CODE
 }
 
 # base="Win32GUI" should be used only for Windows GUI app
